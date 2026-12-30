@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prop valuation lab · live</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column, three views (board, calculator, method) switched by a tab bar. Scoreboard display face, plain body face. */
+:root{--bg:#eef1f4;--card:#fff;--ink:#141d2b;--mute:#5b6778;--line:#d5dbe3;--accent:#d2541b;--good:#12794a;--bad:#b3261e;--goodbg:#dff3e8;--badbg:#fbe4e2;
+--disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f151e;--card:#18212d;--ink:#e9eef5;--mute:#98a5b7;--line:#2c3848;--accent:#f0803f;--good:#5fd39a;--bad:#ff8a80;--goodbg:#143525;--badbg:#42201d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f151e;--card:#18212d;--ink:#e9eef5;--mute:#98a5b7;--line:#2c3848;--accent:#f0803f;--good:#5fd39a;--bad:#ff8a80;--goodbg:#143525;--badbg:#42201d;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--body);font-variant-numeric:tabular-nums}
+main{max-width:760px;margin:0 auto;padding:16px 16px 48px;display:flex;flex-direction:column;gap:14px}
+h1,h2{font-family:var(--disp);text-transform:uppercase;letter-spacing:.02em;margin:0;text-wrap:balance}
+h1{font-size:30px;line-height:1}h2{font-size:19px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);min-width:0}
+input,select,button{font:inherit;color:inherit}
+input[type=text],input[type=search],select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{padding:10px 14px;border-radius:7px;border:1px solid var(--line);background:var(--card);font-weight:600;cursor:pointer}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.muted{color:var(--mute);font-size:13px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header p{margin:4px 0 0;color:var(--mute)}
+nav{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px}
+nav a{flex:1;text-align:center;padding:8px 4px;border-radius:6px;text-decoration:none;color:var(--mute);font-weight:600}
+nav a.on{background:var(--ink);color:var(--bg)}
+</style>
+<header>
+  <h1>Prop valuation lab</h1>
+  <p>Does the price on offer pay enough for the chance the prop still hits?</p>
+</header>
+<nav aria-label="Views">
+  <a href="#board" data-v="board">Rankings</a>
+  <a href="#calculator" data-v="calculator">Straight</a>
+  <a href="#parlay" data-v="parlay">Parlay</a>
+  <a href="#tracker" data-v="tracker">Tracker</a>
+  <a href="#method" data-v="method">How</a>
+</nav>
+
+<!-- ============ BOARD ============ -->
+<style>
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips label{flex-direction:row;align-items:center;gap:0;font-size:14px;color:var(--ink);cursor:pointer}
+.chips input{position:absolute;opacity:0;width:1px;height:1px}
+.chips span{padding:7px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);display:flex;align-items:center;gap:6px}
+.chips input:checked+span{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
+.fd{background:#1c7cf4}.dk{background:#53b848}.ka{background:#15b8a6}.rh{background:#c8d400}.ot{background:#8a94a3}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tog{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+.tog input{width:18px;height:18px;accent-color:var(--accent)}
+.flabel{font-size:12px;color:var(--mute);font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+#list{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:28px 1fr auto;gap:4px 10px;align-items:center;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:11px 12px;cursor:pointer}
+.rk{font:700 22px/1 var(--disp);color:var(--mute);grid-row:span 2}
+.who{min-width:0}.who b{display:block;font-size:16px;overflow-wrap:anywhere}.who small{color:var(--mute);font-size:13px}
+.roi{font:700 18px/1 var(--disp);padding:6px 8px;border-radius:6px;white-space:nowrap;background:var(--bg);color:var(--mute)}
+.roi.pos{background:var(--goodbg);color:var(--good)}.roi.neg{background:var(--badbg);color:var(--bad)}
+.meta{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute);align-items:center}
+.meta b{color:var(--ink);font-weight:600}
+.bkp{display:inline-flex;align-items:center;gap:5px;color:var(--ink);font-weight:600}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.tag{font-size:11px;border:1px dashed var(--mute);border-radius:4px;padding:0 5px;color:var(--mute)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.gchip{padding:7px 12px;border:1px solid var(--line);border-radius:99px;background:var(--bg);cursor:pointer;font-size:14px}
+.gchip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.why{grid-column:2/4;font-size:13px;color:var(--ink)}
+.apps{grid-column:2/4;display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}.apps .best b{color:var(--good)}
+#g-src{display:flex;flex-direction:column;gap:2px;font-size:13px}#g-src a{color:var(--accent);overflow-wrap:anywhere}
+</style>
+<section id="v-board" style="display:flex;flex-direction:column;gap:14px">
+  <div class="card">
+    <h2>Live data</h2>
+    <label>The Odds API key<input type="password" id="k-key" autocomplete="off" placeholder="Paste your key here"></label>
+    <label class="tog"><input type="checkbox" id="k-rem">Remember the key in this browser</label>
+    <div class="two">
+      <label>Game date<input type="date" id="k-date" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px"></label>
+      <label>Stats to load<select id="k-mk"><option value="all">Points, rebounds, assists, threes</option><option value="pr">Points and rebounds</option></select></label>
+    </div>
+    <label class="tog"><input type="checkbox" id="k-alt">Include alternate lines (10+, 15+, 20+ …; uses more quota)</label>
+    <label class="tog"><input type="checkbox" id="k-auto">Refresh live stats every 30 seconds (free)</label>
+    <div class="acts">
+      <button class="btn" id="btn-test" type="button">Test key</button>
+      <button class="btn pri" id="btn-load" type="button">Load props and prices</button>
+      <button class="btn" id="btn-stats" type="button">Refresh live stats</button>
+    </div>
+    <div class="muted" id="k-status">Pick games below (or leave on All games), then load. Prices come from the apps switched on under Apps to rank. Loading prices uses your quota; refreshing stats does not.</div>
+    <div class="muted" id="k-quota"></div>
+  </div>
+  <div class="card">
+    <div class="flabel">Games to rank</div>
+    <div class="chips" id="games"></div>
+    <div class="flabel">Apps to rank</div>
+    <div class="chips" id="books">
+      <label><input type="checkbox" class="bk" id="bk-fd" value="fd" checked><span><i class="dot fd"></i>FanDuel</span></label>
+      <label><input type="checkbox" class="bk" id="bk-dk" value="dk" checked><span><i class="dot dk"></i>DraftKings</span></label>
+      <label><input type="checkbox" class="bk" id="bk-ka" value="ka" checked><span><i class="dot ka"></i>Kalshi</span></label>
+      <label><input type="checkbox" class="bk" id="bk-rh" value="rh" checked><span><i class="dot rh"></i>Robinhood</span></label>
+      <label><input type="checkbox" class="bk" id="bk-ot" value="ot" checked><span><i class="dot ot"></i>Other</span></label>
+    </div>
+    <div class="flabel">Odds you want</div>
+    <div class="two">
+      <label>Pregame was at least this favored<input type="text" id="q-pre" inputmode="text" placeholder="e.g. -300 (blank = any)"></label>
+      <label>Current price is at least<input type="text" id="q-live" inputmode="text" placeholder="e.g. +150 (blank = any)"></label>
+    </div>
+    <div class="two">
+      <label>Player or game<input type="search" id="q-text" placeholder="Search"></label>
+      <label>Stat<select id="q-market"><option value="">All stats</option><option value="pts">Points</option><option value="reb">Rebounds</option><option value="ast">Assists</option><option value="tpm">Made threes</option></select></label>
+    </div>
+    <div class="two">
+      <label>Rank by<select id="q-sort"><option value="roi">Best value (expected ROI)</option><option value="p">Most likely to hit</option><option value="shift">Biggest price improvement</option></select></label>
+      <label>Show<select id="q-scope"><option value="all">Every app's price</option><option value="best">Best price per prop only</option></select></label>
+    </div>
+    <label>How far from the player's norm<select id="q-sd"><option value="2">Hide long shots (more than 2 standard deviations)</option><option value="1.5">Within 1.5 standard deviations</option><option value="1">Within 1 standard deviation</option><option value="0">Show everything</option></select></label>
+    <label class="tog"><input type="checkbox" id="q-pos">Only props with positive expected value</label>
+  </div>
+  <div class="bar">
+    <div class="muted" id="summary">Loading saved props…</div>
+    <button class="btn pri" id="btn-new" type="button">Add a prop</button>
+  </div>
+  <div id="list"></div>
+  <div class="bar"><span class="muted" id="store-note"></span><span class="acts"><button class="btn" id="btn-clear-ex" type="button" hidden>Remove example props</button><button class="btn" id="btn-clear-all" type="button" hidden>Remove all props</button></span></div>
+</section>
+
+<!-- ============ CALCULATOR ============ -->
+<style>
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+@media (max-width:420px){.three{grid-template-columns:1fr 1fr}}
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.big div{background:var(--bg);border-radius:8px;padding:10px}
+.big b{display:block;font:700 26px/1.1 var(--disp)}
+.big span{font-size:12px;color:var(--mute)}
+.meter{position:relative;height:14px;border-radius:7px;background:var(--bg);border:1px solid var(--line)}
+.meter i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:var(--accent)}
+.meter u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0}
+dt{color:var(--mute)}dd{margin:0;font-weight:600;text-align:right}
+.verdict{font-weight:600;padding:9px 11px;border-radius:7px;background:var(--bg)}
+.verdict.pos{background:var(--goodbg);color:var(--good)}.verdict.neg{background:var(--badbg);color:var(--bad)}
+</style>
+<section id="v-calculator" hidden style="display:flex;flex-direction:column;gap:14px">
+  <div class="card">
+    <h2 id="calc-title">Straight bet</h2>
+    <div class="two">
+      <label>Player<input type="text" id="f-player" placeholder="Player name"></label>
+      <label>Game (optional)<input type="text" id="f-game" placeholder="e.g. SAC @ PHX"></label>
+    </div>
+    <div class="three">
+      <label>Stat<select id="f-market"><option value="pts">Points</option><option value="reb">Rebounds</option><option value="ast">Assists</option><option value="tpm">Made threes</option></select></label>
+      <label>At least (X+)<input type="text" id="f-line" inputmode="decimal" placeholder="15"></label>
+      <label>App<select id="f-book"><option value="fd">FanDuel</option><option value="dk">DraftKings</option><option value="ka">Kalshi</option><option value="rh">Robinhood</option><option value="ot">Other</option></select></label>
+    </div>
+    <div class="three">
+      <label>Pregame odds<input type="text" id="f-pre" placeholder="-300"></label>
+      <label>Live odds<input type="text" id="f-live" placeholder="+180"></label>
+      <label>Stake ($)<input type="text" id="f-stake" inputmode="decimal" value="10"></label>
+    </div>
+    <div class="muted">Change either price to test any odds you like. American odds (−300, +180) or a contract price (42¢, 42%) both work.</div>
+  </div>
+
+  <div class="card">
+    <h2>Result</h2>
+    <div class="verdict" id="r-verdict">Enter the player's season numbers and a price.</div>
+    <p id="r-why" style="margin:0"></p>
+    <a id="r-src" hidden target="_blank" rel="noopener" style="color:var(--accent);font-size:13px">Where this price was found</a>
+    <div class="big">
+      <div><b id="r-p">—</b><span>Chance to win</span></div>
+      <div><b id="r-fail">—</b><span>Chance to fail</span></div>
+      <div><b id="r-roi">—</b><span>Expected ROI</span></div>
+    </div>
+    <div class="meter" aria-hidden="true"><i id="r-fill" style="width:0"></i><u id="r-tick" style="left:0" hidden></u></div>
+    <div class="muted">Bar: model chance. Line: break-even. The bar needs to pass the line.</div>
+    <dl>
+      <dt>Break-even at this price</dt><dd id="r-be">—</dd>
+      <dt>Price at each app</dt><dd id="r-apps">—</dd>
+      <dt>Fair odds (model)</dt><dd id="r-fair">—</dd>
+      <dt>Edge (chance − break-even)</dt><dd id="r-edge">—</dd>
+      <dt>Expected profit on stake</dt><dd id="r-ev">—</dd>
+      <dt>Win / loss on stake</dt><dd id="r-wl">—</dd>
+      <dt>Distance from expectation</dt><dd id="r-z">—</dd>
+      <dt>Still needed</dt><dd id="r-need">—</dd>
+      <dt>Projected final</dt><dd id="r-proj">—</dd>
+      <dt>Expected minutes left</dt><dd id="r-min">—</dd>
+      <dt>Foul-out / blowout risk</dt><dd id="r-risk">—</dd>
+      <dt>Stress case (20% fewer minutes)</dt><dd id="r-stress">—</dd>
+      <dt>Pregame → current break-even</dt><dd id="r-shift">—</dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>Player baseline</h2>
+    <div class="two">
+      <label>Season average for this stat<input type="text" id="f-avg" inputmode="decimal" placeholder="18.4"></label>
+      <label>Season minutes per game<input type="text" id="f-min" inputmode="decimal" placeholder="33"></label>
+    </div>
+    <div class="three">
+      <label>Last 5 games average (optional)<input type="text" id="f-recent" inputmode="decimal" placeholder="Recent form"></label>
+      <label>Season standard deviation (optional)<input type="text" id="f-sd" inputmode="decimal" placeholder="Game-to-game swing"></label>
+      <label>Shot / chance volume vs usual (%)<input type="text" id="f-vol" inputmode="decimal" value="100"></label>
+    </div>
+    <h2>Game state</h2>
+    <div class="muted">Leave as is for a pregame price.</div>
+    <div class="three">
+      <label>Period<select id="f-period"><option value="1">Q1</option><option value="2">Q2</option><option value="3">Q3</option><option value="4">Q4</option><option value="5">OT</option></select></label>
+      <label>Clock left<input type="text" id="f-clock" value="12:00"></label>
+      <label>Score margin<input type="text" id="f-margin" inputmode="decimal" value="0"></label>
+      <label>Current stat total<input type="text" id="f-cur" inputmode="decimal" value="0"></label>
+      <label>Minutes played<input type="text" id="f-played" inputmode="decimal" value="0"></label>
+      <label>Personal fouls<input type="text" id="f-fouls" inputmode="numeric" value="0"></label>
+    </div>
+    <div class="three">
+      <label>Player status<select id="f-status"><option value="ok">Normal rotation</option><option value="lim">Limited / uncertain</option><option value="out">Out for the game</option></select></label>
+      <label>Pace / matchup (%)<input type="text" id="f-pace" inputmode="decimal" value="100"></label>
+      <label>Trust in season rate (min)<input type="text" id="f-prior" inputmode="decimal" value="36"></label>
+    </div>
+    <div class="acts">
+      <button class="btn pri" id="btn-save" type="button">Add to rankings</button>
+      <button class="btn" id="btn-copy" type="button" hidden>Save as another app's price</button>
+      <button class="btn" id="btn-leg" type="button" hidden>Add to parlay</button>
+      <button class="btn" id="btn-del" type="button" hidden>Delete</button>
+      <button class="btn" id="btn-reset" type="button">Clear form</button>
+    </div>
+    <div class="muted" id="save-note"></div>
+  </div>
+</section>
+
+<!-- ============ PARLAY ============ -->
+<style>.leg{cursor:default}.leg .btn{padding:6px 10px;font-size:13px}#p-legs{display:flex;flex-direction:column;gap:8px}</style>
+<section id="v-parlay" hidden style="display:flex;flex-direction:column;gap:14px">
+  <div class="card">
+    <h2>Build a parlay</h2>
+    <label>Add a prop from your rankings<select id="p-pick"></select></label>
+    <div class="acts"><button class="btn pri" id="btn-p-add" type="button">Add leg</button><button class="btn" id="btn-p-clear" type="button">Clear legs</button></div>
+    <div class="two">
+      <label>Parlay odds offered (optional)<input type="text" id="p-odds" placeholder="Blank = leg prices multiplied"></label>
+      <label>Stake ($)<input type="text" id="p-stake" inputmode="decimal" value="10"></label>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Parlay result</h2>
+    <div class="verdict" id="p-verdict">Add at least two legs.</div>
+    <p id="p-why" style="margin:0"></p>
+    <div class="big">
+      <div><b id="p-win">—</b><span>Chance to win</span></div>
+      <div><b id="p-fail">—</b><span>Chance to fail</span></div>
+      <div><b id="p-roi">—</b><span>Expected ROI</span></div>
+    </div>
+    <dl>
+      <dt>Price used</dt><dd id="p-price">—</dd>
+      <dt>Break-even at this price</dt><dd id="p-be">—</dd>
+      <dt>Fair odds (model)</dt><dd id="p-fair">—</dd>
+      <dt>Expected profit on stake</dt><dd id="p-ev">—</dd>
+      <dt>Win / loss on stake</dt><dd id="p-wl">—</dd>
+      <dt>Chance exactly one leg misses</dt><dd id="p-one">—</dd>
+    </dl>
+    <div class="muted" id="p-note"></div>
+  </div>
+  <h2>Legs, strongest to weakest</h2>
+  <div id="p-legs"></div>
+</section>
+
+<!-- ============ TRACKER ============ -->
+<style>
+#t-alerts,#t-body{display:flex;flex-direction:column;gap:8px}
+.al{border-left:4px solid var(--accent);background:var(--card);border-radius:6px;padding:9px 11px;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.al.bad{border-left-color:var(--bad)}.al small{display:block;color:var(--mute)}
+.tp{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:7px 0;border-top:1px solid var(--line)}
+.tp:first-of-type{border-top:0}.tp small{color:var(--mute);grid-column:1/3}
+.pill{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--bg);color:var(--mute);white-space:nowrap}
+.pill.on{background:var(--goodbg);color:var(--good)}.pill.out{background:var(--badbg);color:var(--bad)}
+</style>
+<section id="v-tracker" hidden style="display:flex;flex-direction:column;gap:14px">
+  <div class="card">
+    <h2>Player tracker</h2>
+    <div class="muted" id="t-note">Watches the games you picked on Rankings and any game with props on your board: who is on the court, foul trouble, injuries, ejections and reported minutes limits.</div>
+    <div class="acts"><button class="btn pri" id="btn-track" type="button">Refresh tracker</button></div>
+  </div>
+  <div id="t-alerts"></div>
+  <div id="t-body"></div>
+</section>
+
+<!-- ============ METHOD ============ -->
+<style>#v-method ol{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}#v-method p{margin:0}</style>
+<section id="v-method" hidden>
+  <div class="card">
+    <h2>How the model works</h2>
+    <ol>
+      <li><b>Minutes left.</b> Game time remaining × the player's share of minutes (season share, blended with tonight's share once 6 minutes have been played). Foul trouble and a limited status cut it.</li>
+      <li><b>Regression and momentum.</b> The season average is the anchor. A last-5 average, when present, moves the baseline a quarter of the way toward recent form. Each prop shows how many standard deviations the line is from what the model expects, and long shots beyond 2 are hidden unless you ask for them. Shot or chance volume against the usual rate nudges the projection.</li>
+      <li><b>Rate.</b> Season production per minute, blended with tonight's pace. "Trust in season rate" sets how many minutes of tonight it takes to count as much as the season.</li>
+      <li><b>Chance to hit.</b> Remaining production is treated as random events (Poisson). Points are built from 1-, 2- and 3-point makes, so they swing more than rebounds or assists.</li>
+      <li><b>Exit risk.</b> A foul-out and a blowout each get a weight; in those cases the player gets about half the remaining minutes.</li>
+      <li><b>Parlays.</b> The chance to win is every leg's chance multiplied together. The weakest leg is the one with the lowest chance; "share of losses" is how often that leg is among the misses when the parlay loses. Legs from the same game move together, which this does not model.</li>
+      <li><b>Value.</b> Break-even = 1 ÷ decimal odds. Expected ROI = chance × decimal odds − 1. Fair odds = 1 ÷ chance.</li>
+    </ol>
+    <p class="muted">Example: a prop at −110 pregame needs 52.4% to break even. At +300 live it needs 25%. The model still has to clear 25% with the time that is left; a cheaper price alone is not an edge, and a player is not owed their average.</p>
+    <p class="muted">This is an uncalibrated estimate, not a validated edge or advice. It does not know injuries, coaching decisions or opponent matchups unless you enter them. Box scores, schedules and season averages come from ESPN's public data. Prices come from The Odds API with your key. A price loaded before tip-off is kept as the pregame price; one loaded during the game is the live price. Both feeds can lag or pause, so check the app before acting.</p>
+  </div>
+</section>
+
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const BOOKS={fd:'FanDuel',dk:'DraftKings',ka:'Kalshi',rh:'Robinhood',ot:'Other'};
+const MK={pts:'points',reb:'rebounds',ast:'assists',tpm:'threes'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=(v,d=0)=>{const x=parseFloat(String(v??'').replace(/[−–]/g,'-').replace(/[^0-9.\-]/g,''));return isFinite(x)?x:d};
+
+/* ---------- odds ---------- */
+function parseOdds(s){ // returns decimal odds or null
+  s=String(s??'').trim().replace(/[−–]/g,'-');if(!s)return null;
+  const x=parseFloat(s.replace(/[^0-9.\-]/g,''));if(!isFinite(x))return null;
+  if(/[¢%c]$/i.test(s)){return x>0&&x<100?100/x:null}
+  if(x>0&&x<1)return 1/x;
+  if(x>=100)return 1+x/100;
+  if(x<=-100)return 1+100/(-x);
+  return null;
+}
+const am=d=>d==null?'—':d>=2?'+'+Math.round((d-1)*100):'−'+Math.round(100/(d-1));
+const pct=(x,dp=1)=>x==null?'—':(x*100).toFixed(dp)+'%';
+const spct=x=>x==null?'—':(x>=0?'+':'−')+Math.abs(x*100).toFixed(1)+'%';
+const usd=x=>(x<0?'−$':'$')+Math.abs(x).toFixed(2);
+
+/* ---------- model ---------- */
+function pois(l,n){const a=new Array(n).fill(0);a[0]=Math.exp(-l);for(let k=1;k<n;k++)a[k]=a[k-1]*l/k;return a}
+function conv(a,b,n){const o=new Array(n).fill(0);for(let i=0;i<n;i++){if(!a[i])continue;for(let j=0;i+j<n;j++)o[i+j]+=a[i]*b[j]}return o}
+function step(a,s,n){const o=new Array(n).fill(0);for(let k=0;k*s<n;k++)o[k*s]=a[k];return o}
+function scoring(l,n){return conv(conv(pois(.2*l,n),step(pois(.25*l,n),2,n),n),step(pois(.1*l,n),3,n),n)}
+function tail(l,need,mk){ // P(remaining production >= need)
+  if(need<=0)return 1;if(l<=0)return 0;const n=need;let d;
+  if(mk==='pts')d=scoring(l,n);
+  else if(mk==='pra')d=conv(scoring(.62*l,n),pois(.38*l,n),n);
+  else d=pois(l,n);
+  return Math.max(0,Math.min(1,1-d.reduce((s,x)=>s+x,0)));
+}
+function clockMin(v){const s=String(v??'').trim();if(s.includes(':')){const[a,b]=s.split(':');return num(a)+num(b)/60}return num(s,12)}
+function model(r,minFactor=1){
+  const avg=num(r.avg,NaN),smin=num(r.min,NaN),line=num(r.line,NaN);
+  if(!(avg>=0)||!(smin>0)||!(line>0))return null;
+  const per=Math.max(1,Math.min(5,Math.round(num(r.period,1)))),ot=per>4;
+  const ck=Math.max(0,Math.min(ot?5:12,clockMin(r.clock)));
+  const gameRem=ot?ck:(4-per)*12+ck, elapsed=ot?48+(5-ck):48-gameRem;
+  const played=Math.max(0,num(r.played)),cur=Math.max(0,num(r.cur)),fouls=Math.max(0,Math.round(num(r.fouls))),margin=Math.abs(num(r.margin));
+  let share=Math.min(1,smin/48);
+  if(elapsed>=6&&played>0)share=.6*share+.4*Math.min(1,played/elapsed);
+  let rem=gameRem*share*minFactor;
+  if(r.status==='out'||fouls>=6)rem=0;else if(r.status==='lim')rem*=.6;
+  if(!ot&&fouls>=Math.min(5,per+1)&&fouls<6)rem*=.85;
+  const frate=(2.5+fouls)/(34+played);
+  const pf=rem>0?tail(frate*rem,6-fouls,'x'):0;
+  const pb=rem>0?Math.max(0,Math.min(.75,(margin-10)/25))*Math.max(0,Math.min(1,elapsed/48)):0;
+  const K=Math.max(1,num(r.prior,36));
+  const recent=num(r.recent,0),avgEff=recent>0?.75*avg+.25*recent:avg; // momentum counts a quarter; the rest regresses to the season
+  const rate=(avgEff/smin*K+cur)/(K+played);
+  const vol=1+.3*(Math.max(.5,Math.min(1.6,num(r.vol,100)/100))-1); // volume is counted at 30%
+  const lam=rate*rem*Math.max(.1,num(r.pace,100)/100)*vol;
+  const need=Math.ceil(line-cur-1e-9);
+  const w0=(1-pf)*(1-pb),wb=(1-pf)*pb,wf=pf;
+  const p=w0*tail(lam,need,r.market)+wb*tail(lam*.55,need,r.market)+wf*tail(lam*.5,need,r.market);
+  const mix=w0+.55*wb+.5*wf;
+  const meanRem=lam*mix,sd=num(r.sd,0),sdRem=meanRem>0?(sd>0&&avgEff>0?sd*Math.sqrt(meanRem/avgEff):Math.sqrt((r.market==='pts'?2.1:1.3)*meanRem)):0;
+  const z=need>0&&sdRem>0?(need-meanRem)/sdRem:null,hot=recent>0&&avg>0&&Math.abs(recent/avg-1)>=.12?recent/avg:0;
+  return{p,need,proj:cur+meanRem,rem:rem*mix,pf,pb,z,sdRem,sdKnown:sd>0,hot,recent,vol:num(r.vol,100),pregame:per===1&&ck>=12&&played===0};
+}
+function price(r){
+  const m=model(r),dPre=parseOdds(r.pre),dLive=parseOdds(r.live),d=dLive||dPre;
+  const o={m,dPre,dLive,d,usingPre:!dLive&&!!dPre,p:m?m.p:null,be:d?1/d:null,roi:null,stress:null,shift:null};
+  if(m&&d){o.roi=m.p*d-1;const s=model(r,.8);o.stressP=s.p;o.stress=s.p*d-1}
+  if(dPre&&dLive)o.shift=1/dPre-1/dLive;
+  return o;
+}
+
+function explain(r,e){
+  const m=e.m;if(!m)return '';
+  const st=MK[r.market]||'stat',who=r.player||'The player',line=num(r.line),s=[];
+  s.push('Win '+pct(m.p,0)+', fail '+pct(1-m.p,0)+'.');
+  if(m.need<=0)s.push(who+' already has '+num(r.cur)+', so '+line+'+ '+st+' is done.');
+  else if(m.rem<=0)s.push(who+' needs '+m.need+' more but is not expected to play again.');
+  else{
+    if(m.pregame)s.push(who+' averages '+num(r.avg)+' '+st+' in '+num(r.min)+' minutes and needs '+line+'. The model projects about '+m.proj.toFixed(1)+'.');
+    else{s.push(who+' has '+num(r.cur)+' and needs '+m.need+' more with about '+m.rem.toFixed(0)+' minutes of playing time left. The model projects a final total near '+m.proj.toFixed(1)+'.');
+      const usual=num(r.avg)/num(r.min);if(usual>0)s.push('That takes '+(m.need/m.rem/usual).toFixed(1)+' times the season rate the rest of the way.')}
+    if(m.recent>0)s.push('Recent form is '+m.recent+' over the last 5 against a season '+num(r.avg)+'. The model moves a quarter of the way toward recent form, because streaks mostly regress to the season average.');
+    if(Math.abs(m.vol-100)>=10)s.push('Tonight\u2019s shot or chance volume is '+Math.round(m.vol)+'% of usual, which the model counts partly.');
+    if(m.z!=null)s.push('The line sits '+Math.abs(m.z).toFixed(1)+' standard deviations '+(m.z>=0?'above':'below')+' what the model expects'+(m.sdKnown?'':' (swing estimated, no game log)')+(m.z>2?', a long shot by this player\u2019s own history.':'.'));
+    const rk=[];if(m.pb>=.05)rk.push('a blowout benching ('+pct(m.pb,0)+')');if(m.pf>=.05)rk.push('fouling out ('+pct(m.pf,0)+')');if(r.status==='lim')rk.push('limited minutes');
+    s.push('It fails if production falls short in that time'+(rk.length?'; the main added risks are '+rk.join(' and ')+'.':'.'));
+  }
+  if(e.d&&m.p<1)s.push('At '+am(e.d)+' the bet needs '+pct(e.be,0)+' to break even, so the model is '+Math.abs((m.p-e.be)*100).toFixed(0)+' points '+(m.p>=e.be?'above':'below')+' the price.');
+  return s.join(' ');
+}
+function shortWhy(r,m){
+  if(!m)return '';if(m.need<=0)return 'Already hit';if(m.rem<=0)return 'Not expected to play again';
+  return m.pregame?'Projects '+m.proj.toFixed(1)+' against a line of '+num(r.line):'Needs '+m.need+' more in about '+m.rem.toFixed(0)+' min · projects '+m.proj.toFixed(1);
+}
+
+/* ---------- storage ---------- */
+let rows=[],editing=null,loaded=false,games=[];const gameSel=new Set();
+const LS='pvl-props';
+function loadLocal(){try{rows=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){rows=[]}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(rows))}catch(e){}}
+async function putRow(r){const i=rows.findIndex(x=>x.id===r.id);if(i>=0)rows[i]=r;else rows.push(r);saveLocal();renderBoard()}
+async function delRow(id){rows=rows.filter(x=>x.id!==id);saveLocal();renderBoard()}
+function boot(){
+  loaded=true;loadLocal();$('store-note').textContent='Props are saved in this browser.';
+  const d=new Date();$('k-date').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  try{const k=localStorage.getItem('pvl-key');if(k){$('k-key').value=k;$('k-rem').checked=true}}catch(e){}
+  renderBoard();
+  loadGames().then(renderBoard).catch(e=>{$('k-status').textContent=e.message});
+}
+
+/* ---------- board ---------- */
+function stateText(r,m){
+  if(!m)return 'Needs season average and minutes';
+  if(m.pregame)return 'Pregame';
+  const per=Math.round(num(r.period,1));
+  return (per>4?'OT':'Q'+per)+' '+String(r.clock||'').trim()+' · has '+num(r.cur);
+}
+function visible(){
+  const sel=[...document.querySelectorAll('.bk:checked')].map(e=>e.value);
+  const preT=parseOdds($('q-pre').value),liveT=parseOdds($('q-live').value);
+  const q=$('q-text').value.trim().toLowerCase(),mk=$('q-market').value,pos=$('q-pos').checked,sdLim=num($('q-sd').value,0);
+  let out=rows.map(r=>({r,e:price(r)})).filter(({r,e})=>
+    MK[r.market]&&sel.includes(BOOKS[r.book]?r.book:'ot')&&
+    (!sdLim||!e.m||e.m.z==null||e.m.z<=sdLim)&&
+    (!gameSel.size||gameSel.has(r.game||''))&&
+    (!q||((r.player||'')+' '+(r.game||'')).toLowerCase().includes(q))&&
+    (!mk||r.market===mk)&&
+    (!preT||(e.dPre&&e.dPre<=preT+1e-9))&&
+    (!liveT||(e.d&&e.d>=liveT-1e-9))&&
+    (!pos||(e.roi!=null&&e.roi>0)));
+  if($('q-scope').value==='best'){
+    const best=new Map();
+    for(const x of out){const k=[(x.r.player||'').toLowerCase().trim(),x.r.market,num(x.r.line),(x.r.game||'').toLowerCase().trim()].join('|');
+      const b=best.get(k);if(!b||(x.e.d||0)>(b.e.d||0))best.set(k,x)}
+    out=[...best.values()];
+  }
+  const key=$('q-sort').value;
+  const val=x=>{const v=key==='roi'?x.e.roi:key==='p'?x.e.p:x.e.shift;return v==null?-Infinity:v};
+  return out.sort((a,b)=>val(b)-val(a));
+}
+const propKey=r=>[(r.player||'').toLowerCase().trim(),r.market,num(r.line),(r.game||'').toLowerCase().trim()].join('|');
+function appPrices(r){ // every app's current price for the same prop
+  const k=propKey(r),by={};
+  for(const x of rows){if(propKey(x)!==k)continue;const d=parseOdds(x.live)||parseOdds(x.pre);if(!d)continue;const b=BOOKS[x.book]?x.book:'ot';if(!by[b]||d>by[b])by[b]=d}
+  const ks=Object.keys(BOOKS).filter(b=>by[b]),best=Math.max(0,...ks.map(b=>by[b]));
+  return ks.map(b=>({b,d:by[b],best:ks.length>1&&by[b]===best}));
+}
+function renderGames(){
+  const labels=[...new Set([...games.map(g=>g.label),...rows.map(r=>r.game||'').filter(Boolean)])];
+  for(const g of[...gameSel])if(!labels.includes(g))gameSel.delete(g);
+  $('games').innerHTML='<button type="button" class="gchip" data-g="" aria-pressed="'+(!gameSel.size)+'">All games</button>'+
+    labels.map(l=>{const g=games.find(x=>x.label===l);return '<button type="button" class="gchip" data-g="'+esc(l)+'" aria-pressed="'+gameSel.has(l)+'">'+esc(l)+(g&&g.detail?' · '+esc(g.detail):'')+'</button>'}).join('');
+}
+function renderBoard(){
+  const list=$('list');
+  $('btn-clear-ex').hidden=!rows.some(r=>r.example);$('btn-clear-all').hidden=!rows.length;
+  if(!loaded){return}
+  renderGames();renderParlay();
+  const all=visible(),v=all.slice(0,20);
+  if(!rows.length){$('summary').textContent='No props yet.';
+    list.innerHTML='<div class="card"><b>Your rankings are empty.</b><span class="muted">Tap Add a prop to enter one, or ask Claude in chat to load props and prices onto this board.</span></div>';return}
+  const posN=v.filter(x=>x.e.roi>0).length;
+  $('summary').textContent=(all.length>20?'Top 20 of '+all.length+' matching props':v.length+' of '+rows.length+' props shown')+(v.length?' · '+posN+' with positive expected value':'');
+  if(!v.length){list.innerHTML='<div class="card"><span class="muted">Nothing matches these filters. Loosen the odds you want or turn more apps on.</span></div>';return}
+  list.innerHTML=v.map(({r,e},i)=>{
+    const bk=BOOKS[r.book]?r.book:'ot';
+    const odds=e.dPre&&e.dLive?am(e.dPre)+' → <b>'+am(e.dLive)+'</b>':e.dLive?'<b>'+am(e.dLive)+'</b> live':e.dPre?'<b>'+am(e.dPre)+'</b> pregame':'No price';
+    const cls=e.roi==null?'':e.roi>0?'pos':'neg';
+    return '<button type="button" class="row" data-id="'+esc(r.id)+'">'+
+      '<span class="rk">'+(i+1)+'</span>'+
+      '<span class="who"><b>'+esc(r.player||'Unnamed')+'</b><small>'+esc(num(r.line))+'+ '+esc(MK[r.market]||r.market)+(r.game?' · '+esc(r.game):'')+'</small></span>'+
+      '<span class="roi '+cls+'">'+(e.roi==null?'—':spct(e.roi))+'</span>'+
+      '<span class="meta"><span class="bkp"><i class="dot '+bk+'"></i>'+esc(BOOKS[bk])+'</span><span>'+odds+'</span>'+
+      '<span>Win <b>'+pct(e.p,0)+'</b> · fail <b>'+(e.p==null?'—':pct(1-e.p,0))+'</b> · needs '+pct(e.be,0)+'</span><span>'+esc(stateText(r,e.m))+'</span>'+
+      (e.m&&e.m.z!=null&&e.m.z>2?'<span class="tag">Long shot · '+e.m.z.toFixed(1)+' SD</span>':'')+(e.m&&e.m.hot?'<span class="tag">'+(e.m.hot>1?'Hot':'Cold')+' lately</span>':'')+
+      (r.example?'<span class="tag">Example</span>':'')+(r.source==='api'&&r.foundAt?'<span class="tag">Price '+esc(new Date(r.foundAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'</span>':'')+'</span>'+
+      '<span class="why">'+esc(shortWhy(r,e.m))+'</span>'+
+      '<span class="apps">'+appPrices(r).map(a=>'<span class="bkp'+(a.best?' best':'')+'"><i class="dot '+a.b+'"></i>'+esc(BOOKS[a.b])+' <b>'+am(a.d)+'</b>'+(a.best?' best':'')+'</span>').join('')+'</span></button>';
+  }).join('');
+}
+
+/* ---------- calculator ---------- */
+const F=['player','game','market','line','book','pre','live','stake','avg','min','period','clock','margin','cur','played','fouls','status','pace','prior','recent','sd','vol'];
+const DEF={player:'',game:'',market:'pts',line:'',book:'fd',pre:'',live:'',stake:'10',avg:'',min:'',period:'1',clock:'12:00',margin:'0',cur:'0',played:'0',fouls:'0',status:'ok',pace:'100',prior:'36',recent:'',sd:'',vol:'100'};
+function readForm(){const r={};for(const k of F)r[k]=$('f-'+k).value.trim();return r}
+function fillForm(r){for(const k of F)$('f-'+k).value=r[k]!=null&&r[k]!==''?r[k]:DEF[k]}
+function setEditing(id){editing=id;const on=!!id;
+  $('calc-title').textContent=on?'Straight bet · saved prop':'Straight bet';$('btn-leg').hidden=!on;$('btn-save').textContent=on?'Save changes':'Add to rankings';
+  $('btn-del').hidden=!on;$('btn-copy').hidden=!on;$('save-note').textContent=''}
+function renderCalc(){
+  const r=readForm(),e=price(r),m=e.m,stake=Math.max(0,num(r.stake,0));
+  const set=(id,t)=>$(id).textContent=t;
+  set('r-p',pct(e.p));set('r-be',pct(e.be));set('r-fail',e.p==null?'—':pct(1-e.p));set('r-why',explain(r,e));
+  {const ap=appPrices(r);set('r-apps',ap.length?ap.map(a=>BOOKS[a.b]+' '+am(a.d)+(a.best?' (best)':'')).join(' · '):'Save this prop at more apps to compare')}
+  const cur=rows.find(x=>x.id===editing),src=$('r-src');src.hidden=!(cur&&/^https:\/\//.test(cur.url||''));if(!src.hidden)src.href=cur.url;set('r-roi',e.roi==null?'—':spct(e.roi));
+  $('r-fill').style.width=(e.p==null?0:Math.min(100,e.p*100))+'%';
+  $('r-tick').hidden=e.be==null;if(e.be!=null)$('r-tick').style.left='calc('+Math.min(100,e.be*100)+'% - 1px)';
+  set('r-fair',m&&m.p>0&&m.p<1?am(1/m.p):m?(m.p>=1?'Already hit':'No path'):'—');
+  set('r-edge',e.p!=null&&e.be!=null?spct(e.p-e.be).replace('%',' pts'):'—');
+  set('r-ev',e.roi!=null?usd(stake*e.roi):'—');
+  set('r-wl',e.d?usd(stake*(e.d-1))+' / '+usd(-stake):'—');
+  set('r-z',m&&m.z!=null?(m.z>=0?'+':'−')+Math.abs(m.z).toFixed(1)+' SD (1 SD ≈ '+m.sdRem.toFixed(1)+')':'—');
+  set('r-need',m?(m.need<=0?'Already there':m.need+' more'):'—');
+  set('r-proj',m?m.proj.toFixed(1):'—');
+  set('r-min',m?m.rem.toFixed(1):'—');
+  set('r-risk',m?pct(m.pf,0)+' / '+pct(m.pb,0):'—');
+  set('r-stress',e.stress!=null?pct(e.stressP)+' hit · '+spct(e.stress)+' ROI':'—');
+  set('r-shift',e.dPre&&e.dLive?pct(1/e.dPre)+' → '+pct(1/e.dLive):'—');
+  const v=$('r-verdict');v.className='verdict';
+  if(!m)v.textContent='Enter the line, season average and season minutes.';
+  else if(!e.d)v.textContent='Model chance is '+pct(e.p)+'. Enter a price to value it.';
+  else if(e.roi>0){v.classList.add('pos');v.textContent='Positive expected value at '+am(e.d)+(e.usingPre?' (pregame price)':'')+(e.stress<=0?', but not in the stress case.':'.')}
+  else{v.classList.add('neg');v.textContent='Negative expected value at '+am(e.d)+(e.usingPre?' (pregame price)':'')+'. The price needs to reach '+(m.p>0?am(1/m.p):'—')+' or better.'}
+}
+async function saveForm(asNew){
+  const r=readForm(),old=rows.find(x=>x.id===editing);
+  if(old&&!asNew){for(const k of['source','url','foundAt','example'])if(old[k]!=null)r[k]=old[k]}
+  if(!r.player){$('save-note').textContent='Add a player name first.';return}
+  if(!(num(r.line,0)>0)){$('save-note').textContent='Add the line (X+) first.';return}
+  r.id=(!asNew&&editing)||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
+  try{await putRow(r);setEditing(r.id);$('save-note').textContent=asNew?'Saved as a new price. Change the app and odds, then save.':'Saved to rankings.'}
+  catch(e){$('save-note').textContent='Could not save. You may not have edit access to this page.'}
+}
+
+/* ---------- parlay ---------- */
+let legs=[];try{legs=JSON.parse(localStorage.getItem('pvl-parlay')||'[]')}catch(e){}
+const saveLegs=()=>{try{localStorage.setItem('pvl-parlay',JSON.stringify(legs))}catch(e){}};
+const propLabel=(r,e)=>(r.player||'Unnamed')+' '+num(r.line)+'+ '+(MK[r.market]||'')+' · '+(BOOKS[r.book]||'Other')+(e.d?' '+am(e.d):'');
+function renderParlay(){
+  const pick=$('p-pick'),keep=pick.value;
+  const opts=rows.filter(r=>MK[r.market]&&!legs.includes(r.id)).map(r=>({r,e:price(r)})).sort((a,b)=>(a.r.player||'').localeCompare(b.r.player||''));
+  pick.innerHTML=opts.length?opts.map(({r,e})=>'<option value="'+esc(r.id)+'">'+esc(propLabel(r,e))+'</option>').join(''):'<option value="">No more saved props</option>';
+  if(keep&&opts.some(o=>o.r.id===keep))pick.value=keep;
+  if(loaded){const n=legs.length;legs=legs.filter(id=>rows.some(r=>r.id===id));if(legs.length!==n)saveLegs()}
+  const all=legs.map(id=>rows.find(r=>r.id===id)).filter(Boolean).map(r=>({r,e:price(r)}));
+  const L=all.filter(x=>x.e.p!=null).sort((a,b)=>b.e.p-a.e.p),skipped=all.length-L.length;
+  const set=(id,t)=>$(id).textContent=t,v=$('p-verdict');v.className='verdict';
+  const stake=Math.max(0,num($('p-stake').value,0));
+  if(L.length<2){
+    for(const k of['p-win','p-fail','p-roi','p-price','p-be','p-fair','p-ev','p-wl','p-one'])set(k,'—');
+    set('p-why','');set('p-note','');v.textContent=loaded||!legs.length?'Add at least two legs with season numbers.':'Loading saved props…';
+  }else{
+    const pAll=L.reduce((s,x)=>s*x.e.p,1);
+    const one=L.reduce((s,x)=>s+(x.e.p>0?(1-x.e.p)*pAll/x.e.p:0),0);
+    const dOff=parseOdds($('p-odds').value),dLegs=L.every(x=>x.e.d)?L.reduce((s,x)=>s*x.e.d,1):null,d=dOff||dLegs;
+    const roi=d?pAll*d-1:null,be=d?1/d:null,weak=L[L.length-1],strong=L[0];
+    for(const x of L){x.without=x.e.p>0?pAll/x.e.p:0;x.blame=pAll<1?(1-x.e.p)/(1-pAll):0}
+    set('p-win',pct(pAll));set('p-fail',pct(1-pAll));set('p-roi',roi==null?'—':spct(roi));
+    set('p-price',d?am(d)+(dOff?' (offered)':' (legs multiplied)'):'Enter the parlay odds');
+    set('p-be',pct(be));set('p-fair',pAll>0&&pAll<1?am(1/pAll):'—');
+    set('p-ev',roi==null?'—':usd(stake*roi));set('p-wl',d?usd(stake*(d-1))+' / '+usd(-stake):'—');set('p-one',pct(one));
+    let why='Win '+pct(pAll,0)+', fail '+pct(1-pAll,0)+'. All '+L.length+' legs have to hit. '+
+      'Your weakest leg is '+(weak.r.player||'Unnamed')+' '+num(weak.r.line)+'+ '+(MK[weak.r.market]||'')+' at '+pct(weak.e.p,0)+': it is among the misses in '+pct(weak.blame,0)+' of losing tickets, and without it the parlay would win '+pct(weak.without,0)+'. '+
+      'Your strongest leg is '+(strong.r.player||'Unnamed')+' '+num(strong.r.line)+'+ '+(MK[strong.r.market]||'')+' at '+pct(strong.e.p,0)+'.';
+    if(d)why+=' At '+am(d)+' the parlay needs '+pct(be,0)+' to break even, so the model is '+Math.abs((pAll-be)*100).toFixed(0)+' points '+(pAll>=be?'above':'below')+' the price.';
+    set('p-why',why);
+    if(roi==null)v.textContent='Model chance is '+pct(pAll)+'. Enter the parlay odds to value it.';
+    else if(roi>0){v.classList.add('pos');v.textContent='Positive expected value at '+am(d)+'.'}
+    else{v.classList.add('neg');v.textContent='Negative expected value at '+am(d)+'. The price needs to reach '+(pAll>0?am(1/pAll):'—')+' or better.'}
+    const games=L.map(x=>(x.r.game||'').toLowerCase().trim()).filter(Boolean),same=new Set(games).size<games.length;
+    set('p-note',(same?'Some legs are from the same game. Their results move together, so the real chance can differ from this estimate. ':'')+(skipped?skipped+' leg'+(skipped>1?'s are':' is')+' left out of the math because season numbers are missing.':''));
+  }
+  const shown=L.concat(all.filter(x=>x.e.p==null));
+  $('p-legs').innerHTML=shown.length?shown.map((x,i)=>{const r=x.r,e=x.e,bk=BOOKS[r.book]?r.book:'ot',ok=e.p!=null;
+    const tag=!ok||L.length<2?'':i===0?'<span class="tag">Strongest</span>':i===L.length-1?'<span class="tag">Weakest · most likely to ruin it</span>':'';
+    return '<div class="row leg"><span class="rk">'+(i+1)+'</span>'+
+      '<span class="who"><b>'+esc(r.player||'Unnamed')+'</b><small>'+esc(num(r.line))+'+ '+esc(MK[r.market]||'')+(r.game?' · '+esc(r.game):'')+'</small></span>'+
+      '<button type="button" class="btn" data-rm="'+esc(r.id)+'">Remove</button>'+
+      '<span class="meta"><span class="bkp"><i class="dot '+bk+'"></i>'+esc(BOOKS[bk])+'</span><span><b>'+(e.d?am(e.d):'No price')+'</b></span>'+
+      '<span>'+(ok?'Win <b>'+pct(e.p,0)+'</b> · fail <b>'+pct(1-e.p,0)+'</b>':'Needs season average and minutes')+'</span>'+tag+'</span>'+
+      (ok&&L.length>=2?'<span class="why">In '+pct(x.blame,0)+' of losing tickets · without it the parlay wins '+pct(x.without,0)+'</span>':'')+'</div>'}).join('')
+    :'<div class="card"><span class="muted">No legs yet. Pick a saved prop above, or open a prop in Straight and tap Add to parlay.</span></div>';
+}
+function addLeg(id){if(!id||legs.includes(id))return;if(legs.length>=12){$('p-note').textContent='A parlay here can hold up to 12 legs.';return}legs.push(id);saveLegs();renderParlay()}
+
+/* ---------- views & events ---------- */
+function show(){const h=(location.hash||'#board').slice(1),v=['board','calculator','parlay','tracker','method'].includes(h)?h:'board';
+  for(const k of['board','calculator','parlay','tracker','method'])$('v-'+k).hidden=k!==v;
+  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v))}
+addEventListener('hashchange',show);
+$('v-board').addEventListener('input',renderBoard);$('v-board').addEventListener('change',renderBoard);
+$('v-calculator').addEventListener('input',renderCalc);$('v-calculator').addEventListener('change',renderCalc);
+$('list').addEventListener('click',ev=>{const b=ev.target.closest('.row');if(!b)return;const r=rows.find(x=>x.id===b.dataset.id);if(!r)return;
+  fillForm(r);setEditing(r.id);renderCalc();location.hash='calculator';scrollTo(0,0)});
+$('btn-new').addEventListener('click',()=>{fillForm(DEF);setEditing(null);renderCalc();location.hash='calculator';scrollTo(0,0)});
+$('btn-reset').addEventListener('click',()=>{fillForm(DEF);setEditing(null);renderCalc()});
+$('btn-save').addEventListener('click',()=>saveForm(false));
+$('btn-copy').addEventListener('click',()=>saveForm(true));
+$('btn-del').addEventListener('click',async()=>{if(!editing)return;try{await delRow(editing);fillForm(DEF);setEditing(null);renderCalc();location.hash='board'}catch(e){$('save-note').textContent='Could not delete.'}});
+$('btn-clear-ex').addEventListener('click',async()=>{for(const r of rows.filter(x=>x.example)){try{await delRow(r.id)}catch(e){}}});
+$('games').addEventListener('click',ev=>{const b=ev.target.closest('.gchip');if(!b)return;const g=b.dataset.g;
+  if(!g)gameSel.clear();else if(gameSel.has(g))gameSel.delete(g);else gameSel.add(g);renderBoard()});
+let armed=0;
+$('btn-clear-all').addEventListener('click',async ev=>{const b=ev.currentTarget;
+  if(Date.now()-armed>4000){armed=Date.now();b.textContent='Tap again to remove all';setTimeout(()=>{b.textContent='Remove all props'},4000);return}
+  armed=0;b.textContent='Remove all props';for(const r of[...rows]){try{await delRow(r.id)}catch(e){}}});
+const hash=s=>{let h=5381;for(const c of s)h=((h<<5)+h+c.charCodeAt(0))>>>0;return h.toString(36)};
+
+/* ---------- live data: ESPN (free) + The Odds API (your key) ---------- */
+const ODDS='https://api.the-odds-api.com/v4/sports',NBA=ODDS+'/basketball_nba';
+const ESPN='https://site.api.espn.com/apis/site/v2/sports/basketball/nba';
+const ESPN_STATS=['https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba','https://site.api.espn.com/apis/common/v3/sports/basketball/nba'];
+const OMK={player_points:'pts',player_rebounds:'reb',player_assists:'ast',player_threes:'tpm'};
+const OBK={fanduel:'fd',draftkings:'dk',kalshi:'ka'},BKO={fd:'fanduel',dk:'draftkings',ka:'kalshi'};
+let quota=null,busy=false;
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g,'').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
+const nick=s=>norm(s).split(' ').pop();
+const made=x=>x==null?0:num(String(x).split('-')[0]),att=x=>x==null?0:num(String(x).split('-')[1]);
+const status=t=>{$('k-status').textContent=t};
+async function getJSON(url,label){
+  let res;try{res=await fetch(url)}catch(e){throw new Error(label+': the request was blocked or you are offline. Open this file in Safari, Chrome or Edge (not a file preview).')}
+  const rem=res.headers.get('x-requests-remaining');if(rem!=null){quota=rem;$('k-quota').textContent='Odds API requests remaining: '+rem}
+  if(!res.ok){let msg='';try{msg=(await res.json()).message||''}catch(e){}
+    throw new Error(label+': error '+res.status+(res.status===401?' · the key was not accepted':res.status===429?' · quota used up or too many requests':'')+(msg?' · '+msg:''))}
+  return res.json();
+}
+function parseSchedule(j){
+  return(j.events||[]).map(ev=>{const c=(ev.competitions||[])[0]||{},cs=c.competitors||[],h=cs.find(x=>x.homeAway==='home')||{},a=cs.find(x=>x.homeAway==='away')||{},st=ev.status||{},ty=st.type||{};
+    const side=x=>({id:x.team&&x.team.id,abbr:x.team&&x.team.abbreviation,name:x.team&&x.team.displayName,score:num(x.score)});
+    return{id:String(ev.id),label:ev.shortName||((a.team||{}).abbreviation+' @ '+(h.team||{}).abbreviation),state:ty.state||'pre',period:st.period||0,clock:st.displayClock||'',detail:ty.shortDetail||'',home:side(h),away:side(a)}});
+}
+async function loadGames(){
+  const d=($('k-date').value||'').replace(/-/g,'');
+  games=parseSchedule(await getJSON(ESPN+'/scoreboard'+(d?'?dates='+d:''),'ESPN schedule'));return games;
+}
+function parseBox(j){
+  const map={};
+  for(const t of(j.boxscore&&j.boxscore.players)||[])for(const s of t.statistics||[]){
+    const L=(s.labels||s.names||[]).map(x=>String(x).toUpperCase());
+    for(const a of s.athletes||[]){if(!a.athlete)continue;const st=a.stats||[],v=k=>{const i=L.indexOf(k);return i>=0?st[i]:null};
+      map[norm(a.athlete.displayName)]={name:String(a.athlete.displayName),starter:!!a.starter,ejected:!!a.ejected,id:String(a.athlete.id),team:t.team&&t.team.abbreviation,has:st.length>0,played:num(v('MIN')),pts:num(v('PTS')),reb:num(v('REB')),ast:num(v('AST')),tpm:made(v('3PT')),fga:att(v('FG')),tpa:att(v('3PT')),stl:num(v('STL')),blk:num(v('BLK')),pf:num(v('PF')),out:!!a.didNotPlay||!!a.ejected}}
+  }
+  return map;
+}
+function parseSeason(j){
+  const s=j&&j.statistics;if(!s)return null;
+  const L=(s.labels||s.names||[]).map(x=>String(x).toUpperCase()),sp=(s.splits||[]).find(x=>/regular/i.test(x.displayName||''))||(s.splits||[])[0];
+  if(!sp||!sp.stats)return null;const v=k=>{const i=L.indexOf(k);return i>=0?sp.stats[i]:null};
+  const o={min:num(v('MIN')),pts:num(v('PTS')),reb:num(v('REB')),ast:num(v('AST')),stl:num(v('STL')),blk:num(v('BLK')),tpm:v('3PM')!=null?num(v('3PM')):made(v('3PT'))};
+  o.pra=+(o.pts+o.reb+o.ast).toFixed(1);return o.min>0?o:null;
+}
+let seasonCache={};try{seasonCache=JSON.parse(localStorage.getItem('pvl-season')||'{}')}catch(e){}
+function parseGamelog(j){ // past games: averages, game-to-game swing, last-5 form, shot volume
+  const L=(j.labels||j.names||[]).map(x=>String(x).toUpperCase());if(!L.length)return null;
+  const types=j.seasonTypes||[],reg=types.filter(t=>/regular/i.test(t.displayName||'')),out=[];
+  for(const t of reg.length?reg:types)for(const c of t.categories||[])for(const ev of c.events||[]){const st=ev.stats||[];if(!st.length)continue;
+    const v=k=>{const i=L.indexOf(k);return i>=0?st[i]:null},d=j.events&&j.events[ev.eventId]&&j.events[ev.eventId].gameDate;
+    const g={d:d?Date.parse(d)||0:0,min:num(v('MIN')),pts:num(v('PTS')),reb:num(v('REB')),ast:num(v('AST')),tpm:made(v('3PT')),fga:att(v('FG')),tpa:att(v('3PT'))};if(g.min>0)out.push(g)}
+  if(out.length<3)return null;out.sort((a,b)=>b.d-a.d);
+  const mean=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length,sdv=k=>{const m=mean(out,k);return Math.sqrt(out.reduce((s,x)=>s+(x[k]-m)**2,0)/(out.length-1))};
+  const r1=x=>+x.toFixed(1),o={n:out.length,min:r1(mean(out,'min')),fga:r1(mean(out,'fga')),tpa:r1(mean(out,'tpa')),avg:{},sd:{},recent:{}};
+  for(const k of['pts','reb','ast','tpm']){o.avg[k]=r1(mean(out,k));o.sd[k]=r1(sdv(k));o.recent[k]=r1(mean(out.slice(0,5),k))}
+  return o;
+}
+async function season(id){
+  const c=seasonCache[id];if(c&&c.v===2&&Date.now()-c.t<20*3600e3)return c.s;
+  let s=null,log=null;
+  for(const base of ESPN_STATS){
+    if(!log)try{log=parseGamelog(await getJSON(base+'/athletes/'+id+'/gamelog','ESPN game log'))}catch(e){}
+    if(!s)try{s=parseSeason(await getJSON(base+'/athletes/'+id+'/overview','ESPN season stats'))}catch(e){}
+    if(s&&log)break;
+  }
+  if(!s&&log)s=Object.assign({min:log.min},log.avg);
+  if(!s)return null;
+  if(log){s.sd=log.sd;s.recent=log.recent;s.fga=log.fga;s.tpa=log.tpa;s.n=log.n}
+  seasonCache[id]={t:Date.now(),v:2,s};try{localStorage.setItem('pvl-season',JSON.stringify(seasonCache))}catch(e){}
+  return s;
+}
+async function rosterIds(g){
+  const map={};
+  for(const t of[g.home,g.away]){if(!t.id)continue;try{const j=await getJSON(ESPN+'/teams/'+t.id+'/roster','ESPN roster');
+    for(const a of(j.athletes||[]).flatMap(x=>x.items||[x]))if(a&&a.id)map[norm(a.displayName||a.fullName)]={id:String(a.id),team:t.abbr,has:false}}catch(e){}}
+  return map;
+}
+function gameClock(g){
+  if(g.state==='pre')return{period:'1',clock:'12:00'};
+  if(g.state==='post')return{period:'4',clock:'0:00'};
+  let c=String(g.clock||'0:00');if(!c.includes(':'))c='0:'+String(Math.floor(num(c))).padStart(2,'0');
+  return{period:String(g.period>4?5:Math.max(1,g.period)),clock:c};
+}
+async function refreshStats(list){
+  let missing=0;
+  for(const g of list){
+    const mine=rows.filter(r=>r.gameId===g.id);
+    let j=null;try{j=await getJSON(ESPN+'/summary?event='+g.id,'ESPN box score')}catch(e){}
+    let box=j?parseBox(j):{};tracker[g.id]=j?buildTracker(g,j,box):null;
+    if(!mine.length)continue;
+    if(!Object.keys(box).length)box=await rosterIds(g);
+    const inj=(tracker[g.id]&&tracker[g.id].inj)||{};
+    const gc=gameClock(g),margin=Math.abs(g.home.score-g.away.score);
+    for(const r of mine){
+      const p=box[norm(r.player)];r.period=gc.period;r.clock=gc.clock;r.margin=String(g.state==='pre'?0:margin);
+      if(p){r.espnId=p.id;r.team=p.team;
+        if(g.state!=='pre'&&p.has){r.cur=String(r.market==='pra'?p.pts+p.reb+p.ast:p[r.market]);r.played=String(p.played);r.fouls=String(p.pf)}
+        if(p.out)r.status='out';
+      }
+      if(/^out/i.test(inj[norm(r.player)]||''))r.status='out';
+      if(g.state==='pre'){r.cur='0';r.played='0';r.fouls='0'}
+    }
+    const ids=[...new Set(mine.map(r=>r.espnId).filter(Boolean))];
+    for(let i=0;i<ids.length;i+=6)await Promise.all(ids.slice(i,i+6).map(async id=>{const s=await season(id);if(!s)return;
+      for(const r of mine)if(r.espnId===id&&MK[r.market]){r.avg=String(s[r.market]);r.min=String(s.min);
+        if(s.sd){r.sd=String(s.sd[r.market]);r.recent=String(s.recent[r.market])}
+        const p=box[norm(r.player)],base=r.market==='pts'?s.fga:r.market==='tpm'?s.tpa:0,now=p?(r.market==='pts'?p.fga:p.tpa):0;
+        r.vol=g.state==='in'&&p&&p.played>=6&&base>0&&s.min>0?String(Math.round(Math.max(50,Math.min(160,(now/p.played)/(base/s.min)*100)))):'100'}}));
+    missing+=mine.filter(r=>!(num(r.avg,-1)>=0&&num(r.min,0)>0)).length;
+  }
+  saveLocal();renderBoard();renderTracker();return missing;
+}
+/* ---------- tracker bot ---------- */
+const tracker={};let news=[],newsAt=0;
+function courtStatus(j,box){ // inferred from starters, substitutions and who appears in plays
+  const m=new Map();for(const p of Object.values(box))if(p.starter)m.set(p.id,'on');let per=1;
+  for(const pl of j.plays||[]){const pn=(pl.period&&pl.period.number)||per;if(pn!==per){per=pn;for(const k of m.keys())m.set(k,'unk')}
+    const ids=(pl.participants||[]).map(x=>x.athlete&&String(x.athlete.id)).filter(Boolean),ty=String((pl.type&&pl.type.text)||'');
+    if(/substitution/i.test(ty)){if(ids[0])m.set(ids[0],'on');if(ids[1])m.set(ids[1],'off')}
+    else if(!/technical|eject|timeout|end|challenge|review/i.test(ty))for(const id of ids)m.set(id,'on')}
+  return m;
+}
+function buildTracker(g,j,box){
+  const court=courtStatus(j,box),inj={},injList=[];
+  for(const t of j.injuries||[])for(const x of t.injuries||[]){const n=x.athlete&&x.athlete.displayName;if(!n)continue;
+    const text=String(x.status||'Injured')+(x.details&&x.details.type?' · '+x.details.type:'');inj[norm(n)]=text;injList.push({name:String(n),team:(t.team&&t.team.abbreviation)||'',text})}
+  return{inj,injList,players:Object.values(box).map(p=>Object.assign({},p,{court:g.state==='in'?(court.get(p.id)||(p.played>0?'unk':'off')):''}))};
+}
+async function loadNews(){
+  if(Date.now()-newsAt<5*60e3)return;
+  try{const j=await getJSON(ESPN+'/news?limit=50','ESPN news');news=(j.articles||[]).map(a=>({h:String(a.headline||''),t:norm((a.headline||'')+' '+(a.description||''))})).filter(a=>/minutes? (restriction|limit|cap)|limited minutes|minutes will be (limited|monitored)/.test(a.t));newsAt=Date.now()}catch(e){}
+}
+function renderTracker(){
+  const list=games.filter(g=>tracker[g.id]),alerts=[],propNames=new Set(rows.map(r=>norm(r.player)));
+  let body='';
+  for(const g of list){const T=tracker[g.id],live=g.state==='in',thr=Math.min(5,Math.max(1,g.period)+1);
+    const seen=new Set();
+    for(const p of T.players){const k=norm(p.name);seen.add(k);const mine=propNames.has(k)?' · on your board':'';
+      if(p.ejected)alerts.push({bad:1,t:p.name+' was ejected',s:g.label+mine});
+      else if(p.pf>=6)alerts.push({bad:1,t:p.name+' fouled out',s:g.label+mine});
+      else if(live&&g.period<=4&&p.pf>=thr)alerts.push({t:p.name+' is in foul trouble: '+p.pf+' fouls in Q'+g.period,s:g.label+mine});
+      const hit=news.find(a=>a.t.includes(k));if(hit)alerts.push({t:p.name+' may be on a minutes limit',s:'News: '+hit.h+mine});}
+    for(const x of T.injList){const k=norm(x.name);alerts.push({bad:/^out/i.test(x.text)?1:0,t:x.name+' ('+x.team+') · '+x.text,s:g.label+(propNames.has(k)?' · on your board':'')});
+      if(!seen.has(k)){const hit=news.find(a=>a.t.includes(k));if(hit)alerts.push({t:x.name+' may be on a minutes limit',s:'News: '+hit.h})}}
+    const teams=[...new Set(T.players.map(p=>p.team))];
+    body+='<div class="card"><h2>'+esc(g.label)+(g.detail?' · '+esc(g.detail):'')+'</h2>'+(T.players.some(p=>p.has)?'':'<span class="muted">No box score yet. Injuries are listed above when ESPN reports them.</span>')+
+      teams.map(tm=>{const ps=T.players.filter(p=>p.team===tm&&(p.played>0||p.out||p.ejected)).sort((a,b)=>b.played-a.played);if(!ps.length)return '';
+        return '<div class="flabel">'+esc(tm||'Team')+'</div><div>'+ps.map(p=>{
+          const out=p.ejected||p.pf>=6||p.out,c=out?['out',p.ejected?'Ejected':p.pf>=6?'Fouled out':'Out']:p.court==='on'?['on','On court']:p.court==='off'?['','Bench']:p.court==='unk'?['','Unknown']:['',g.state==='post'?'Final':'—'];
+          return '<div class="tp"><b>'+esc(p.name)+(propNames.has(norm(p.name))?' <span class="tag">On your board</span>':'')+'</b><span class="pill '+c[0]+'">'+c[1]+'</span><small>'+p.played+' min · '+p.pf+' fouls'+(live&&g.period<=4&&p.pf>=thr&&p.pf<6?' · foul trouble':'')+(T.inj[norm(p.name)]?' · '+esc(T.inj[norm(p.name)]):'')+'</small></div>'}).join('')+'</div>'}).join('')+'</div>';
+  }
+  alerts.sort((a,b)=>(b.bad||0)-(a.bad||0)||/your board/.test(b.s)-/your board/.test(a.s));
+  $('t-alerts').innerHTML=list.length?(alerts.length?alerts.map(a=>'<div class="al'+(a.bad?' bad':'')+'"><b>'+esc(a.t)+'</b><small>'+esc(a.s)+'</small></div>').join(''):'<div class="card"><span class="muted">No alerts right now.</span></div>'):'';
+  $('t-body').innerHTML=body;
+  if(list.length)$('t-note').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'. Court status is inferred from substitutions and plays, so it can lag or show Unknown. Minutes limits come from news headlines and can be missed. Players ESPN lists as out are set to Out in the model.';
+}
+async function run(fn){if(busy)return;busy=true;for(const b of['btn-test','btn-load','btn-stats','btn-track'])$(b).disabled=true;
+  try{await fn()}catch(e){status(e.message||'Something went wrong.')}
+  busy=false;for(const b of['btn-test','btn-load','btn-stats','btn-track'])$(b).disabled=false}
+function theKey(){const k=$('k-key').value.trim();if(!k)throw new Error('Paste your Odds API key first.');
+  try{if($('k-rem').checked)localStorage.setItem('pvl-key',k);else localStorage.removeItem('pvl-key')}catch(e){}return encodeURIComponent(k)}
+async function testKey(){const k=theKey();status('Testing the key…');await getJSON(ODDS+'?apiKey='+k,'Odds API');status('The key works.'+(quota!=null?' Requests remaining: '+quota+'.':''))}
+async function loadProps(){
+  const k=theKey();status('Loading the schedule…');await loadGames();renderBoard();
+  const targets=gameSel.size?games.filter(g=>gameSel.has(g.label)):games.filter(g=>g.state!=='post');
+  if(!targets.length){status('No games to load for that date.');return}
+  const books=[...document.querySelectorAll('.bk:checked')].map(e=>BKO[e.value]).filter(Boolean);
+  if(!books.length){status('Switch on FanDuel, DraftKings or Kalshi under Apps to rank.');return}
+  let mk=$('k-mk').value==='pr'?['player_points','player_rebounds']:Object.keys(OMK);
+  if($('k-alt').checked)mk=mk.concat(mk.map(m=>m+'_alternate'));
+  const events=await getJSON(NBA+'/events?apiKey='+k,'Odds API games');
+  let n=0,unmatched=0;
+  for(const g of targets){
+    const ev=events.find(e=>nick(e.home_team)===nick(g.home.name)&&nick(e.away_team)===nick(g.away.name));
+    if(!ev){unmatched++;continue}
+    status('Loading prices for '+g.label+'…');
+    const o=await getJSON(NBA+'/events/'+ev.id+'/odds?apiKey='+k+'&bookmakers='+books.join(',')+'&markets='+mk.join(',')+'&oddsFormat=american','Prices for '+g.label);
+    for(const bm of o.bookmakers||[]){const bk=OBK[bm.key];if(!bk)continue;
+      for(const m of bm.markets||[]){const market=OMK[String(m.key).replace('_alternate','')];if(!market)continue;
+        for(const oc of m.outcomes||[]){if(oc.name!=='Over'||oc.point==null||!oc.description)continue;
+          const line=String(Math.floor(num(oc.point))+1),price=(oc.price>0?'+':'')+oc.price;
+          const id='a'+hash([g.id,norm(oc.description),market,line,bk].join('|')),i=rows.findIndex(r=>r.id===id);
+          const row=Object.assign({},DEF,i>=0?rows[i]:{},{id,player:String(oc.description),game:g.label,gameId:g.id,market,line,book:bk,source:'api',foundAt:Date.now()});
+          if(g.state==='pre')row.pre=price;else row.live=price;
+          if(i>=0)rows[i]=row;else rows.push(row);n++}}}
+  }
+  saveLocal();status('Loading box scores and season averages…');await loadNews();
+  const missing=await refreshStats(targets);
+  status('Loaded '+n+' prices from '+(targets.length-unmatched)+' game'+(targets.length-unmatched===1?'':'s')+'.'+(unmatched?' '+unmatched+' game'+(unmatched>1?'s were':' was')+' not offered by the odds provider.':'')+(missing?' '+missing+' props have no season average yet; open one in Straight to enter it.':'')+(n?'':' The apps may not have props posted yet, or your plan may not include player props.'));
+}
+async function statsOnly(){status('Refreshing live stats…');await loadGames();await loadNews();const m=await refreshStats(games.filter(g=>gameSel.has(g.label)||rows.some(r=>r.gameId===g.id)));status('Live stats updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.'+(m?' '+m+' props have no season average.':''))}
+$('btn-test').addEventListener('click',()=>run(testKey));
+$('btn-load').addEventListener('click',()=>run(loadProps));
+$('btn-stats').addEventListener('click',()=>run(statsOnly));
+$('btn-track').addEventListener('click',()=>run(async()=>{$('t-note').textContent='Refreshing…';await statsOnly();if(!games.some(g=>tracker[g.id]))$('t-note').textContent='Nothing to track yet. Pick games on Rankings or load props first.'}));
+$('k-date').addEventListener('change',()=>run(async()=>{await loadGames();renderBoard();status(games.length?games.length+' games on that date.':'No games on that date.')}));
+setInterval(()=>{if($('k-auto').checked&&!busy&&games.some(g=>g.state==='in'&&rows.some(r=>r.gameId===g.id)))run(statsOnly)},30000);
+$('btn-p-add').addEventListener('click',()=>addLeg($('p-pick').value));
+$('btn-p-clear').addEventListener('click',()=>{legs=[];saveLegs();renderParlay()});
+$('btn-leg').addEventListener('click',()=>{if(editing){addLeg(editing);location.hash='parlay';scrollTo(0,0)}});
+$('p-legs').addEventListener('click',ev=>{const b=ev.target.closest('[data-rm]');if(!b)return;legs=legs.filter(x=>x!==b.dataset.rm);saveLegs();renderParlay()});
+$('p-odds').addEventListener('input',renderParlay);$('p-stake').addEventListener('input',renderParlay);
+show();renderCalc();renderParlay();boot();
+</script>
+</body>
+</html>
