@@ -96,27 +96,36 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
 .tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px}.tabs button{flex:1;border:0;background:none;border-radius:6px;padding:10px 4px;font-weight:600;color:var(--mute);cursor:pointer}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
 #list.old{display:none}#g-src{display:flex;flex-direction:column;gap:2px;font-size:13px}#g-src a{color:var(--accent);overflow-wrap:anywhere}
 </style>
-<section id="v-board" style="display:flex;flex-direction:column;gap:14px">
-  <div class="card">
-    <h2>Live data</h2>
+<!-- ============ CONNECTION (shared by Rankings, Straight and Parlay) ============ -->
+<section id="conn" class="card">
+  <details id="k-box" open><summary id="k-sum">Odds API key and game date</summary><div style="display:flex;flex-direction:column;gap:12px;padding-top:10px">
     <label>The Odds API key<input type="password" id="k-key" autocomplete="off" placeholder="Paste your key here"></label>
-    <label class="tog"><input type="checkbox" id="k-rem">Remember the key in this browser</label>
+    <label class="tog"><input type="checkbox" id="k-rem">Remember the key so I never have to paste it again</label>
     <div>
       <label>Game date<input type="date" id="k-date" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px"></label>
     </div>
-    <label class="tog"><input type="checkbox" id="k-alt" checked>Include milestone lines (10+, 15+, 20+). Needed for heavy favorites like −300; doubles the quota used</label>
-    <label class="tog"><input type="checkbox" id="k-hist" checked>Recover pregame prices for games already started (needs a paid Odds API plan; up to 80 requests per game, once per game)</label>
-    <label class="tog"><input type="checkbox" id="k-auto">Refresh live stats every 30 seconds (free)</label>
     <div class="acts">
       <button class="btn" id="btn-test" type="button">Test key</button>
+    </div>
+  </div></details>
+    <div class="muted" id="k-status">Paste your key once. Rankings, Straight and Parlay all use it.</div>
+    <div class="muted" id="k-quota"></div>
+</section>
+
+<section id="v-board" style="display:flex;flex-direction:column;gap:14px">
+  <div class="muted">My suggestions: the best props that fit your odds. To check a bet you picked yourself, use Straight or Parlay.</div>
+  <div class="card">
+    <h2>Data settings</h2>
+    <label class="tog"><input type="checkbox" id="k-alt" checked>Include milestone lines (10+, 15+, 20+). Needed for heavy favorites like −300; doubles the quota used</label>
+    <label class="tog"><input type="checkbox" id="k-hist" checked>Recover pregame prices for games already started (needs a paid Odds API plan; up to 80 requests per game, once per game)</label>
+    <label class="tog"><input type="checkbox" id="k-auto" checked>Refresh live stats every 30 seconds on every tab (free; prices update when you search or tap Update)</label>
+    <div class="acts">
       <button class="btn" id="btn-stats" type="button">Refresh live stats</button>
       <button class="btn" id="btn-demo" type="button">Try a sample game</button>
     </div>
     <details><summary>Add pregame prices found on the web</summary><div style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
       <label>One per line: player, stat, line, odds, app<textarea id="w-text" rows="4" placeholder="Julius Randle, rebounds, 5+, -479, DraftKings" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:16px/1.4 var(--body)"></textarea></label>
       <div class="acts"><button class="btn" id="btn-web" type="button">Save for this game date</button></div><div class="muted" id="w-note"></div></div></details>
-    <div class="muted" id="k-status">Paste your key, set what you want below, then tap Refresh rankings.</div>
-    <div class="muted" id="k-quota"></div>
   </div>
   <div class="card">
     <div class="flabel">Games to rank</div>
@@ -152,7 +161,7 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
   </div>
   <div class="bar">
     <div class="muted" id="summary">Loading saved props…</div>
-    <button class="btn pri" id="btn-new" type="button">Add a prop</button>
+    <button class="btn pri" id="btn-new" type="button" hidden>Enter a prop by hand</button>
   </div>
   <div class="tabs" role="tablist"><button type="button" role="tab" id="tab-match" aria-selected="true">Matches my odds</button><button type="button" role="tab" id="tab-all" aria-selected="false">Show everything</button></div>
   <div class="muted" id="tab-note"></div>
@@ -177,6 +186,21 @@ dt{color:var(--mute)}dd{margin:0;font-weight:600;text-align:right}
 .verdict.pos{background:var(--goodbg);color:var(--good)}.verdict.neg{background:var(--badbg);color:var(--bad)}
 </style>
 <section id="v-calculator" hidden style="display:flex;flex-direction:column;gap:14px">
+  <div class="card finder" id="st-find">
+    <h2>Straight bet</h2>
+    <div class="muted">Search a player or pick a game, then tap a price to get the analysis.</div>
+    <label>Player<input type="search" id="st-player" autocomplete="off" placeholder="Start typing a name"></label>
+    <div class="chips" id="st-names"></div>
+    <div class="two">
+      <label>Game<select id="st-game"><option value="">Any game on this date</option></select></label>
+      <label>Stat<select id="st-mk"><option value="">All four stats</option><option value="pts">Points</option><option value="reb">Rebounds</option><option value="ast">Assists</option><option value="tpm">Made threes</option></select></label>
+    </div>
+    <div class="acts"><button class="btn pri" id="st-go" type="button" style="flex:1">Find props</button></div>
+    <div class="fbox" id="st-status" role="status" hidden></div>
+    <div id="st-out" class="fout"></div>
+  </div>
+  <div id="st-card"></div>
+  <details id="st-manual" hidden><summary>Enter or change the numbers by hand</summary><div style="display:flex;flex-direction:column;gap:14px;padding-top:10px">
   <div class="card">
     <h2 id="calc-title">Straight bet</h2>
     <div class="two">
@@ -260,22 +284,39 @@ dt{color:var(--mute)}dd{margin:0;font-weight:600;text-align:right}
     </div>
     <div class="muted" id="save-note"></div>
   </div>
+  </div></details>
 </section>
 
 <!-- ============ PARLAY ============ -->
-<style>.leg{cursor:default}.leg .btn{padding:6px 10px;font-size:13px}#p-legs{display:flex;flex-direction:column;gap:8px}</style>
+<style>.fbox{border-left:4px solid var(--accent);background:var(--bg);border-radius:6px;padding:9px 11px;font-size:14px}.fout{display:flex;flex-direction:column;gap:10px}.fout:empty,#st-names:empty,#pl-names:empty{display:none}
+.ln{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px}.ln>b{flex:0 0 100%;font-size:14px}.ln>b small{font-weight:400;color:var(--mute)}
+.pr{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid var(--line);border-radius:7px;background:var(--bg);cursor:pointer;font-size:14px}.pr[aria-pressed=true]{background:var(--ink);color:var(--bg)}.pr small{opacity:.75}
+.take{border-radius:9px;padding:12px;background:var(--bg)}.take b{display:block;font:700 23px/1.1 var(--disp);text-transform:uppercase}.take.pos{background:var(--goodbg)}.take.pos b{color:var(--good)}.take.neg{background:var(--badbg)}.take.neg b{color:var(--bad)}
+.leg{cursor:default}.leg .btn{padding:6px 10px;font-size:13px}#p-legs{display:flex;flex-direction:column;gap:8px}</style>
 <section id="v-parlay" hidden style="display:flex;flex-direction:column;gap:14px">
+  <div class="card finder" id="pl-find">
+    <h2>Build your parlay</h2>
+    <div class="muted">Search each player you want and tap a price to add that leg.</div>
+    <label>Player<input type="search" id="pl-player" autocomplete="off" placeholder="Start typing a name"></label>
+    <div class="chips" id="pl-names"></div>
+    <div class="two">
+      <label>Game<select id="pl-game"><option value="">Any game on this date</option></select></label>
+      <label>Stat<select id="pl-mk"><option value="">All four stats</option><option value="pts">Points</option><option value="reb">Rebounds</option><option value="ast">Assists</option><option value="tpm">Made threes</option></select></label>
+    </div>
+    <div class="acts"><button class="btn pri" id="pl-go" type="button" style="flex:1">Find props</button></div>
+    <div class="fbox" id="pl-status" role="status" hidden></div>
+    <div id="pl-out" class="fout"></div>
+  </div>
   <div class="card">
-    <h2>Build a parlay</h2>
-    <label>Add a prop from the current rankings<select id="p-pick"></select></label>
-    <div class="acts"><button class="btn pri" id="btn-p-add" type="button">Add leg</button><button class="btn" id="btn-p-clear" type="button">Clear legs</button></div>
+    <div class="bar"><h2>Your ticket</h2><button class="btn" id="btn-p-clear" type="button">Clear legs</button></div>
     <div class="two">
       <label>Parlay odds offered (optional)<input type="text" id="p-odds" placeholder="Blank = leg prices multiplied"></label>
       <label>Stake ($)<input type="text" id="p-stake" inputmode="decimal" value="10"></label>
     </div>
   </div>
+  <div class="acts"><button class="btn" id="btn-p-refresh" type="button">Update prices and stats for these legs</button></div>
   <div class="card">
-    <h2>Parlay result</h2>
+    <h2>Parlay analysis</h2>
     <div class="verdict" id="p-verdict">Add at least two legs.</div>
     <p id="p-why" style="margin:0"></p>
     <div class="big">
@@ -332,6 +373,7 @@ dt{color:var(--mute)}dd{margin:0;font-weight:600;text-align:right}
       <li><b>Rate.</b> Season production per minute, blended with tonight's pace. "Trust in season rate" sets how many minutes of tonight it takes to count as much as the season.</li>
       <li><b>Chance to hit.</b> Remaining production is random (Poisson), widened by the player's own season standard deviation. Points are built from 1-, 2- and 3-point makes, so they swing more than rebounds or assists.</li>
       <li><b>Exit risk.</b> Fouling out uses his season foul rate and tonight's fouls.</li>
+      <li><b>Which tab does what.</b> Rankings is what the model suggests. Straight and Parlay judge the bets you choose. "I like it" means the model's chance beats the price by at least 4 points and still pays if the player loses a fifth of his minutes.</li>
       <li><b>Parlays.</b> The chance to win is every leg's chance multiplied together. The weakest leg is the one with the lowest chance; "share of losses" is how often that leg is among the misses when the parlay loses. Legs from the same game move together, which this does not model.</li>
       <li><b>Value.</b> Break-even = 1 ÷ decimal odds. Expected ROI = chance × decimal odds − 1. Fair odds = 1 ÷ chance.</li>
     </ol>
@@ -470,7 +512,7 @@ async function delRow(id){rows=rows.filter(x=>x.id!==id);saveLocal();renderBoard
 function boot(){
   loaded=true;loadLocal();$('store-note').textContent='Props are saved in this browser.';
   const d=new Date();$('k-date').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-  try{const k=localStorage.getItem('pvl-key');if(k){$('k-key').value=k;$('k-rem').checked=true}}catch(e){}
+  try{const k=localStorage.getItem('pvl-key');if(k){$('k-key').value=k;$('k-rem').checked=true;$('k-box').open=false;$('k-sum').textContent='Odds API key saved · tap to change the key or game date'}}catch(e){}
   renderBoard();critChanged();
   if(AUTO_DEMO)setTimeout(()=>showDemo(false),0);else loadGames().then(renderBoard).catch(e=>{$('k-status').textContent=e.message});
 }
@@ -611,7 +653,31 @@ function verdict(x){
   if(edge>0)return['','Thin edge: it disappears if he loses minutes'];
   return['neg','The drop looks deserved: his chances fell about as much as the price, or more'];
 }
-function propCard(x,i){
+const ctx=r=>{ // everything known about one price; a live game with no live price has no usable price
+  const g=gameOf(r),l=light(r);let e=price(r);if(g&&g.state==='in'&&!l.dLive)e=Object.assign({},e,{d:null,be:null,roi:null,stress:null});
+  return{r,l,g,e,est:!l.dPre&&!!(g&&g.state==='in')&&e.p0>0};
+};
+function opinion(x){
+  const{r,e,g}=x,m=e.m,edge=e.p!=null&&e.be!=null?e.p-e.be:null,fair=m&&e.p>0&&e.p<1?am(1/e.p):null,who=r.player||'He';
+  const o=(c,t,s,k)=>({cls:c,title:t,text:s,like:k});
+  if(g&&g.state==='post')return o('','Game over','This game has finished.',0);
+  if(!m)return o('','Can\u2019t judge it','No season numbers were found for '+who+'.',0);
+  if(r.status==='out')return o('neg','Pass',who+' is listed out or can\u2019t return.',-1);
+  if(m.need<=0&&!m.pregame)return o('','Already hit',who+' has already reached this line.',0);
+  if(!e.d)return o('','No price right now','The app has taken this line down. The model gives it '+pct(e.p,0)+', so '+fair+' or better would be fair.',0);
+  const base='The model gives it '+pct(e.p,0)+' and '+am(e.d)+' needs '+pct(e.be,0)+'. ',worth=fair?'It is worth it at '+fair+' or better.':'';
+  if(g&&g.state==='in'&&(priceGap(r,e)>=.1||edge>=.25))return o('','Check the price first',base+'That gap is unusually big, which often means an old price or missing news. Look at the app before betting.',0);
+  if(edge>=.04&&e.stress>0&&r.limit!=='high')return o('pos','I like it',base+'It still pays if he loses a fifth of his minutes. '+worth,2);
+  if(edge>=.04)return o('','I like it a little',base+(r.limit==='high'?'A reported minutes limit is the worry.':'It stops paying if he loses a fifth of his minutes, so keep it small.'),1);
+  if(edge>0)return o('','Coin flip on value',base+'The edge is too thin to count on. '+worth,0);
+  return o('neg','I\u2019d pass',base+worth,-1);
+}
+function betterLine(x){ // another line for the same player and stat that the model likes more
+  const c=rows.filter(r=>r!==x.r&&r.gameId&&r.gameId===x.r.gameId&&norm(r.player)===norm(x.r.player)&&r.market===x.r.market).map(ctx).filter(y=>y.e.d&&opinion(y).like>0),v=y=>y.e.p-y.e.be;
+  c.sort((a,b)=>v(b)-v(a));return c[0]&&(x.e.be==null||v(c[0])>v(x)+.02)?c[0]:null;
+}
+const takeHtml=o=>'<div class="take '+o.cls+'"><b>'+esc(o.title)+'</b>'+esc(o.text)+'</div>';
+function propCard(x,i,solo){
   const{r,e,g}=x,m=e.m,bk=BOOKS[r.book]?r.book:'ot',P=players[pkey(r)],live=P&&P.t&&P.t.min>0,inPlay=g?g.state==='in':m&&!m.pregame,avg=num(r.avg,NaN),sd=num(r.sd,0),line=num(r.line),gap=sdGap(r);
   const V=verdict(x),K=risks(r,e,g),F=factors(r,e),row=(a,b)=>'<dt>'+a+'</dt><dd>'+esc(b)+'</dd>',pace=paceOf(r,m,r.market),u=num(r.avg)/num(r.min)*36;
   const T=tracker[r.gameId],tp=T&&T.players.find(p=>norm(p.name)===norm(r.player)),inj=T&&T.inj[norm(r.player)];
@@ -636,16 +702,16 @@ function propCard(x,i){
     (e.stress!=null?row('If he loses 20% of minutes',pct(e.stressP,0)+' to hit'):'');
   const table=P&&P.s?'<details><summary>All four stats</summary><table><tr><th>Stat</th>'+(live?'<th>Now</th><th>On pace</th>':'')+'<th>Average ± SD</th><th>Last 5</th></tr>'+
     Object.keys(SN).map(k=>'<tr'+(k===r.market?' class="me"':'')+'><td>'+SN[k]+'</td>'+(live?'<td>'+P.t[k]+'</td><td>'+f1(paceOf(r,m,k))+'</td>':'')+'<td>'+f1(P.s.avg[k])+' ± '+f1(P.s.sd[k])+'</td><td>'+f1(P.s.recent[k])+'</td></tr>').join('')+'</table></details>':'';
-  return '<article class="card2"><div class="hd"><span class="rk">'+(i+1)+'</span><span class="who"><b>'+esc(r.player||'Unnamed')+'</b><small>'+esc(line)+'+ '+esc(MK[r.market])+(r.game?' · '+esc(r.game):'')+' · '+esc(g&&g.state==='pre'?'Not started':stateText(r,m).split(' · ')[0])+'</small></span>'+
+  return '<article class="card2">'+(solo||'')+'<div class="hd"><span class="rk">'+(solo?'':i+1)+'</span><span class="who"><b>'+esc(r.player||'Unnamed')+'</b><small>'+esc(line)+'+ '+esc(MK[r.market])+(r.game?' · '+esc(r.game):'')+' · '+esc(g&&g.state==='pre'?'Not started':stateText(r,m).split(' · ')[0])+'</small></span>'+
     '<span class="roi '+(e.roi==null?'':e.roi>0?'pos':'neg')+'">'+(e.roi==null?'—':spct(e.roi)+' ROI')+'</span></div>'+
-    move+'<div class="verdict '+V[0]+'">'+esc(V[1])+'</div>'+
+    move+(solo?'':'<div class="verdict '+V[0]+'">'+esc(V[1])+'</div>')+
     '<div class="odds"><div><b>'+pct(e.p,0)+'</b><span>Success</span></div><div><b>'+(e.p==null?'—':pct(1-e.p,0))+'</b><span>Fail</span></div><div><b>'+pct(e.be,0)+'</b><span>Needed at this price</span></div></div>'+
     (say?'<span>'+esc(say)+'</span>':'')+
     (F.good.length?'<span><b class="g">Helping:</b> '+esc(F.good.join(', '))+'.</span>':'')+(F.bad.length?'<span><b class="r">Hurting:</b> '+esc(F.bad.join(', '))+'.</span>':'')+
     '<dl class="facts">'+facts+'</dl>'+table+
     '<div class="apps">'+appPrices(r).map(a=>'<span class="bkp'+(a.best?' best':'')+'"><i class="dot '+a.b+'"></i>'+esc(BOOKS[a.b])+' <b>'+am(a.d)+'</b>'+(a.best?' best':'')+'</span>').join('')+'</div>'+
     '<div class="meta">'+(r.example?'<span class="tag">Example</span>':'')+(r.source==='api'&&r.foundAt?'<span class="tag">Price '+esc(new Date(r.foundAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'</span>':'')+'</div>'+
-    '<div class="acts"><button type="button" class="btn" data-open="'+esc(r.id)+'">Full analysis</button><button type="button" class="btn" data-leg="'+esc(r.id)+'"'+(legs.includes(r.id)?' disabled':'')+'>'+(legs.includes(r.id)?'In parlay':'Add to parlay')+'</button></div></article>';
+    '<div class="acts">'+(solo?'':'<button type="button" class="btn" data-open="'+esc(r.id)+'">Full analysis</button>')+'<button type="button" class="btn" data-leg="'+esc(r.id)+'"'+(legs.includes(r.id)?' disabled':'')+'>'+(legs.includes(r.id)?'In parlay':'Add to parlay')+'</button></div></article>';
 }
 function emptyReason(R,c){
   if(view==='all')return '<div class="card"><b>No props are open right now.</b><span class="muted">Nothing is posted for the games and apps you picked, or the games are over.</span></div>';
@@ -663,7 +729,7 @@ function renderBoard(){
   const list=$('list');
   $('btn-clear-ex').hidden=!rows.some(r=>r.example);$('btn-clear-all').hidden=!rows.length;
   if(!loaded)return;
-  renderGames();renderParlay();
+  renderGames();fillGames();renderParlay();renderStraight();for(const k of['st','pl'])if(FIND[k])drawFind(k);
   if(!crit){$('summary').textContent=rows.length?rows.length+' prices saved. Tap Refresh rankings to rank them.':'Nothing searched yet.';
     list.innerHTML='<div class="card"><span class="muted">Set the odds you want and tap Refresh rankings. Results, or the reason there are none, show here.</span></div>';return}
   if(!rows.length){$('summary').textContent='0 results';
@@ -673,7 +739,7 @@ function renderBoard(){
   const R=visible(),v=R.out.slice(0,20),posN=v.filter(x=>x.e.roi>0).length;
   $('summary').textContent=v.length?(R.out.length>20?'Top 20 of '+R.out.length+' matches':R.out.length+' match'+(R.out.length===1?'':'es'))+' · '+posN+' with positive expected value':'0 matches';
   const open=new Set([...list.querySelectorAll('details[open]')].map(d=>d.closest('article').querySelector('[data-open]').dataset.open));
-  list.innerHTML=(lastSearch&&!lastSearch.ok?'<div class="card"><b>Prices did not update.</b><span class="muted">'+esc(lastSearch.msg)+' Showing prices saved earlier.</span></div>':'')+(v.length?v.map(propCard).join(''):emptyReason(R,crit));
+  list.innerHTML=(lastSearch&&!lastSearch.ok?'<div class="card"><b>Prices did not update.</b><span class="muted">'+esc(lastSearch.msg)+' Showing prices saved earlier.</span></div>':'')+(v.length?v.map((x,i)=>propCard(x,i)).join(''):emptyReason(R,crit));
   for(const b of list.querySelectorAll('[data-open]'))if(open.has(b.dataset.open)){const d=b.closest('article').querySelector('details');if(d)d.open=true}
 }
 let doneText='',doneState='done';
@@ -738,18 +804,14 @@ let legs=[];try{legs=JSON.parse(localStorage.getItem('pvl-parlay')||'[]')}catch(
 const saveLegs=()=>{try{localStorage.setItem('pvl-parlay',JSON.stringify(legs))}catch(e){}};
 const propLabel=(r,e)=>(r.player||'Unnamed')+' '+num(r.line)+'+ '+(MK[r.market]||'')+' · '+(BOOKS[r.book]||'Other')+(e.d?' '+am(e.d):'');
 function renderParlay(){
-  const pick=$('p-pick'),keep=pick.value;
-  const opts=(crit?visible().out:rows.filter(r=>MK[r.market]).map(r=>({r,e:light(r)}))).filter(x=>!legs.includes(x.r.id)).slice(0,20); // same props, same order as the rankings
-  pick.innerHTML=opts.length?opts.map(({r,e})=>'<option value="'+esc(r.id)+'">'+esc(propLabel(r,e))+'</option>').join(''):'<option value="">Refresh rankings first</option>';
-  if(keep&&opts.some(o=>o.r.id===keep))pick.value=keep;
   if(loaded){const n=legs.length;legs=legs.filter(id=>rows.some(r=>r.id===id));if(legs.length!==n)saveLegs()}
-  const all=legs.map(id=>rows.find(r=>r.id===id)).filter(Boolean).map(r=>({r,e:price(r)}));
+  const all=legs.map(id=>rows.find(r=>r.id===id)).filter(Boolean).map(ctx);
   const L=all.filter(x=>x.e.p!=null).sort((a,b)=>b.e.p-a.e.p),skipped=all.length-L.length;
   const set=(id,t)=>$(id).textContent=t,v=$('p-verdict');v.className='verdict';
   const stake=Math.max(0,num($('p-stake').value,0));
   if(L.length<2){
     for(const k of['p-win','p-fail','p-roi','p-price','p-be','p-fair','p-ev','p-wl','p-one'])set(k,'—');
-    set('p-why','');set('p-note','');v.textContent=loaded||!legs.length?'Add at least two legs with season numbers.':'Loading saved props…';
+    set('p-why','');set('p-note','');v.textContent=loaded||!legs.length?(all.length===1?'One leg added. Search another player to add the next one.':'Search a player above and tap a price to add your first leg.'):'Loading saved props…';
   }else{
     const pAll=L.reduce((s,x)=>s*x.e.p,1);
     const one=L.reduce((s,x)=>s+(x.e.p>0?(1-x.e.p)*pAll/x.e.p:0),0);
@@ -764,12 +826,18 @@ function renderParlay(){
       'Your weakest leg is '+(weak.r.player||'Unnamed')+' '+num(weak.r.line)+'+ '+(MK[weak.r.market]||'')+' at '+pct(weak.e.p,0)+': it is among the misses in '+pct(weak.blame,0)+' of losing tickets, and without it the parlay would win '+pct(weak.without,0)+'. '+
       'Your strongest leg is '+(strong.r.player||'Unnamed')+' '+num(strong.r.line)+'+ '+(MK[strong.r.market]||'')+' at '+pct(strong.e.p,0)+'.';
     if(d)why+=' At '+am(d)+' the parlay needs '+pct(be,0)+' to break even, so the model is '+Math.abs((pAll-be)*100).toFixed(0)+' points '+(pAll>=be?'above':'below')+' the price.';
+    const ops=L.map(x=>opinion(x)),bad=L.filter((x,i)=>ops[i].like<0),chk=L.filter((x,i)=>/^Check/.test(ops[i].title)),nm=x=>(x.r.player||'Unnamed')+' '+num(x.r.line)+'+ '+(MK[x.r.market]||'');
+    const down=L.filter(x=>!x.e.d);
+    if(roi==null)v.textContent=(down.length?'No price right now for '+down.map(nm).join(', ')+'. ':'')+'The model gives this parlay '+pct(pAll)+'. Enter the parlay odds to judge it.';
+    else if(chk.length)v.textContent='Check prices first: '+chk.map(nm).join(', ')+'. The price and the model are too far apart to trust yet.';
+    else if(roi>0&&!bad.length){v.classList.add('pos');v.textContent='I like it: every leg holds up, and '+am(d)+' pays more than the '+pct(pAll,0)+' chance needs.'}
+    else if(roi>0)v.textContent='Mixed: the total price is fair, but I\u2019d pass on '+bad.map(nm).join(', ')+' alone.';
+    else{v.classList.add('neg');v.textContent='I\u2019d pass at '+am(d)+'. It needs '+(pAll>0?am(1/pAll):'—')+' or better.'}
+    if(L.length>2&&weak.e.d&&dLegs&&!dOff){const r2=weak.without*dLegs/weak.e.d-1;if(r2>roi)why+=' Dropping '+nm(weak)+' lifts the win chance to '+pct(weak.without,0)+' and improves the expected return from '+spct(roi)+' to '+spct(r2)+'.'}
     set('p-why',why);
-    if(roi==null)v.textContent='Model chance is '+pct(pAll)+'. Enter the parlay odds to value it.';
-    else if(roi>0){v.classList.add('pos');v.textContent='Positive expected value at '+am(d)+'.'}
-    else{v.classList.add('neg');v.textContent='Negative expected value at '+am(d)+'. The price needs to reach '+(pAll>0?am(1/pAll):'—')+' or better.'}
     const games=L.map(x=>(x.r.game||'').toLowerCase().trim()).filter(Boolean),same=new Set(games).size<games.length;
-    set('p-note',(same?'Some legs are from the same game. Their results move together, so the real chance can differ from this estimate. ':'')+(skipped?skipped+' leg'+(skipped>1?'s are':' is')+' left out of the math because season numbers are missing.':''));
+    const apps=[...new Set(L.map(x=>BOOKS[x.r.book]||'Other'))];
+    set('p-note',(apps.length>1?'These legs are priced at different apps ('+apps.join(', ')+'). A real parlay has to be placed at one app, so enter that app\u2019s parlay odds above. ':'')+(same?'Some legs are from the same game. Their results move together, so the real chance can differ from this estimate. ':'')+(skipped?skipped+' leg'+(skipped>1?'s are':' is')+' left out of the math because season numbers are missing.':''));
   }
   const shown=L.concat(all.filter(x=>x.e.p==null));
   $('p-legs').innerHTML=shown.length?shown.map((x,i)=>{const r=x.r,e=x.e,bk=BOOKS[r.book]?r.book:'ot',ok=e.p!=null;
@@ -778,15 +846,108 @@ function renderParlay(){
       '<span class="who"><b>'+esc(r.player||'Unnamed')+'</b><small>'+esc(num(r.line))+'+ '+esc(MK[r.market]||'')+(r.game?' · '+esc(r.game):'')+'</small></span>'+
       '<button type="button" class="btn" data-rm="'+esc(r.id)+'">Remove</button>'+
       '<span class="meta"><span class="bkp"><i class="dot '+bk+'"></i>'+esc(BOOKS[bk])+'</span><span>'+(e.dPre&&e.dLive?am(e.dPre)+' pregame → ':'')+'<b>'+(e.d?am(e.d):'No price')+'</b></span>'+
-      '<span>'+(ok?'Win <b>'+pct(e.p,0)+'</b> · fail <b>'+pct(1-e.p,0)+'</b>':'Needs season average and minutes')+'</span>'+tag+'</span>'+
-      (ok&&L.length>=2?'<span class="why">In '+pct(x.blame,0)+' of losing tickets · without it the parlay wins '+pct(x.without,0)+(factors(r,e).bad.length?'<br>Could ruin it: '+esc(factors(r,e).bad.join(', ')):'')+'</span>':'')+'</div>'}).join('')
-    :'<div class="card"><span class="muted">No legs yet. Pick a saved prop above, or open a prop in Straight and tap Add to parlay.</span></div>';
+      '<span>'+(ok?'Win <b>'+pct(e.p,0)+'</b> · fail <b>'+pct(1-e.p,0)+'</b>':'Needs season average and minutes')+'</span>'+tag+'</span>'+(o=>'<span class="why"><b class="'+(o.like>0?'g':o.like<0?'r':'')+'">'+esc(o.title)+'.</b> '+esc(o.text)+'</span>')(opinion(x))+
+      (ok&&L.length>=2?'<span class="why">In '+pct(x.blame,0)+' of losing tickets · without it the parlay wins '+pct(x.without,0)+(factors(r,e).good.length?'<br>Helping: '+esc(factors(r,e).good.join(', ')):'')+(factors(r,e).bad.length?'<br>Could ruin it: '+esc(factors(r,e).bad.join(', ')):'')+'</span>':'')+'</div>'}).join('')
+    :'<div class="card"><span class="muted">No legs yet.</span></div>';
 }
-function addLeg(id){if(!id||legs.includes(id))return;if(legs.length>=12){$('p-note').textContent='A parlay here can hold up to 12 legs.';return}legs.push(id);saveLegs();renderParlay()}
+function addLeg(id){if(!id||legs.includes(id))return;if(legs.length>=12){$('p-note').textContent='A parlay here can hold up to 12 legs.';return}const nr=rows.find(r=>r.id===id);
+  if(nr)legs=legs.filter(x=>{const r=rows.find(q=>q.id===x);return!(r&&r.market===nr.market&&(r.gameId||'')===(nr.gameId||'')&&norm(r.player)===norm(nr.player))}); // one line per player and stat
+  legs.push(id);saveLegs();renderParlay();renderStraight();for(const k of['st','pl'])drawFind(k)}
+
+/* ---------- player and game search for Straight and Parlay ---------- */
+const FIND={st:null,pl:null},rosters={};let stId=null;
+const say=(k,t)=>{const b=$(k+'-status');b.hidden=!t;b.textContent=t||''};
+let sink=null; // which search box shows progress
+async function gameRoster(g){
+  if(rosters[g.id])return rosters[g.id];let m;
+  if(g.id==='demo'){m={};for(const r of rows)if(r.gameId==='demo')m[norm(r.player)]={name:r.player,team:r.team}}else m=await rosterIds(g);
+  if(Object.keys(m).length)rosters[g.id]=m;return m;
+}
+let rosterJob=null;
+async function warmRosters(){ // names for the suggestions; free ESPN data
+  if(rosterJob)return rosterJob;rosterJob=(async()=>{if(!games.length)await loadGames();for(const g of games)await gameRoster(g)})();
+  try{await rosterJob}catch(e){}finally{rosterJob=null}
+}
+function namesFor(k,q){
+  const gl=$(k+'-game').value,out=[];for(const g of games){if(gl&&g.label!==gl)continue;const m=rosters[g.id]||{};for(const n in m)if(!q||n.includes(q))out.push({name:m[n].name||n,team:m[n].team,g})}
+  return out.sort((a,b)=>norm(a.name).indexOf(q)-norm(b.name).indexOf(q)||a.name.localeCompare(b.name));
+}
+function drawNames(k,list){$(k+'-names').innerHTML=list.map(x=>'<button type="button" class="gchip" data-name="'+esc(x.name)+'" data-gl="'+esc(x.g.label)+'">'+esc(x.name)+' · '+esc(x.team||'')+'</button>').join('')}
+function suggest(k){const q=norm($(k+'-player').value);drawNames(k,q.length<2?[]:namesFor(k,q).slice(0,6))}
+function fillGames(){for(const k of['st','pl']){const s=$(k+'-game'),keep=s.value;
+  s.innerHTML='<option value="">Any game on this date</option>'+games.map(g=>'<option value="'+esc(g.label)+'">'+esc(g.label)+(g.detail?' · '+esc(g.detail):'')+'</option>').join('');if(games.some(g=>g.label===keep))s.value=keep}}
+async function find(k){
+  const typed=norm($(k+'-player').value),mk=$(k+'-mk').value;let gl=$(k+'-game').value;sink=k;FIND[k]=null;$(k+'-out').innerHTML='';drawNames(k,[]);
+  try{
+    if(demo&&$('k-key').value.trim()){demo=false;rows=rows.filter(r=>r.gameId!=='demo');games=[];for(const f in rosters)delete rosters[f]}
+    if(!typed&&!gl)throw new Error('Type a player\u2019s name or pick a game first.');
+    say(k,'Finding the game…');if(!demo)await loadGames();fillGames();
+    if(!games.length)throw new Error('There are no NBA games on that date. Change the game date at the top.');
+    let g=games.find(x=>x.label===gl),name='';
+    if(typed){for(const q of g?[g]:games)await gameRoster(q);
+      const hit=namesFor(k,typed),exact=hit.filter(x=>norm(x.name)===typed),use=exact.length?exact:hit;
+      if(!use.length)throw new Error('No player matching \u201c'+$(k+'-player').value.trim()+'\u201d is on a roster in '+(gl||'the games on this date')+'. Check the spelling or the game date.');
+      if(use.length>1){drawNames(k,use.slice(0,10));say(k,'More than one player matches. Tap the one you mean.');return}
+      g=use[0].g;name=use[0].name;$(k+'-player').value=name}
+    if(!g)throw new Error('That game is not on this date anymore. Pick another.');
+    if(g.state==='post')throw new Error(g.label+' is over, so there is nothing left to bet on.');
+    if(!demo){
+      const key=theKey(),L=await loadPrices(key,[g],['fd','dk','ka'],Object.keys(MK),false);
+      if(L.errors.length)throw new Error(L.errors[0]);if(L.unmatched.length)throw new Error('The odds feed does not list '+g.label+' right now.');
+      say(k,'Loading stats, minutes and game lines…');try{await loadLines(key,[g])}catch(e){}
+      savePregame();await loadNews();await refreshStats([g]);
+    }
+    FIND[k]={gameId:g.id,player:name,mk};drawFind(k);
+    const n=rows.filter(r=>r.gameId===g.id&&(!name||norm(r.player)===norm(name))&&(!mk||r.market===mk)&&usable(r)).length;
+    say(k,n?(name?'Tap a price to '+(k==='st'?'get the analysis.':'add it to your parlay.'):'Pick a player from '+g.label+'.'):'No prop prices are posted right now for '+(name||g.label)+(mk?' in '+MK[mk]:'')+'. Try another stat, or search again later.');
+  }catch(e){say(k,e.message||'Something went wrong.')}finally{sink=null}
+}
+function usable(r){const g=gameOf(r),l=light(r);return MK[r.market]&&(g&&g.state==='in'?l.dLive&&num(r.cur)<num(r.line):l.d)}
+function drawFind(k){
+  const F=FIND[k],box=$(k+'-out');if(!F){box.innerHTML='';return}
+  const g=games.find(x=>x.id===F.gameId),mine=rows.filter(r=>r.gameId===F.gameId&&(!F.mk||r.market===F.mk)&&usable(r));
+  if(!F.player){const names=[...new Map(mine.map(r=>[norm(r.player),r])).values()].sort((a,b)=>a.player.localeCompare(b.player));
+    box.innerHTML='<div class="chips">'+names.map(r=>'<button type="button" class="gchip" data-pick="'+esc(r.player)+'">'+esc(r.player)+'</button>').join('')+'</div>';return}
+  const his=mine.filter(r=>norm(r.player)===norm(F.player)),by={};for(const r of his)((by[r.market]||(by[r.market]={}))[num(r.line)]||(by[r.market][num(r.line)]=[])).push(r);
+  box.innerHTML=(his.length?'<b>'+esc(his[0].player)+(g?' · '+esc(g.label)+(g.detail?' · '+esc(g.detail):''):'')+'</b>':'')+Object.keys(MK).filter(m=>by[m]).map(m=>{const s=his.find(r=>r.market===m),live=g&&g.state==='in';
+    return '<div class="flabel">'+SN[m]+(num(s.avg)?' · averages '+f1(num(s.avg)):'')+(live?' · has '+num(s.cur):'')+'</div>'+Object.keys(by[m]).map(Number).sort((a,b)=>a-b).map(l=>{const rs=by[m][l].sort((a,b)=>light(b).d-light(a).d),e=price(rs[0]);
+      return '<div class="ln"><b>'+l+'+ <small>'+(e.p==null?'':'model '+pct(e.p,0))+'</small></b>'+rs.map(r=>{const q=light(r),on=k==='st'?stId===r.id:legs.includes(r.id);return '<button type="button" class="pr" aria-pressed="'+on+'" data-row="'+esc(r.id)+'"><i class="dot '+r.book+'"></i>'+(q.dPre&&q.dLive?'<small>'+am(q.dPre)+' →</small>':'')+'<b>'+am(q.d)+'</b></button>'}).join('')+'</div>'}).join('')}).join('');
+}
+function renderStraight(){
+  const r=rows.find(x=>x.id===stId),box=$('st-card');if(!r){box.innerHTML='';return}
+  const x=ctx(r),o=opinion(x),b=betterLine(x),open=box.querySelector('details[open]');
+  box.innerHTML=propCard(x,0,takeHtml(o)+(b?'<span>I\u2019d rather have '+esc(num(b.r.line))+'+ at '+am(b.e.d)+' on '+esc(BOOKS[b.r.book])+': the model gives it '+pct(b.e.p,0)+' and it needs '+pct(b.e.be,0)+'. <button type="button" class="btn sm" data-row="'+esc(b.r.id)+'">Show it</button></span>':''))+
+    '<div class="acts" style="margin-top:8px"><button type="button" class="btn" data-upd="1">Update price and stats</button></div>';
+  if(open){const d=box.querySelector('details');if(d)d.open=true}
+}
+function pickStraight(id,go){const r=rows.find(x=>x.id===id);if(!r)return;stId=id;fillForm(r);setEditing(id);renderCalc();renderStraight();drawFind('st');if(go)$('st-card').scrollIntoView({block:'start',behavior:'smooth'})}
+async function updateGames(ids,k){ // fresh prices and stats for bets already picked
+  sink=k;try{if(demo){say(k,'This is the sample game, so there is nothing to update.');return}
+    await loadGames();const t=games.filter(g=>ids.includes(g.id)&&g.state!=='post');if(!t.length)throw new Error('Those games are over or on another date.');
+    const key=theKey(),L=await loadPrices(key,t,['fd','dk','ka'],Object.keys(MK),true);try{await loadLines(key,t)}catch(e){}
+    savePregame();await loadNews();await refreshStats(t);say(k,L.errors.length?L.errors[0]:'Updated at '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.');renderStraight();for(const q of['st','pl'])drawFind(q);
+  }catch(e){say(k,e.message)}finally{sink=null}
+}
+function wireFinder(){
+  for(const k of['st','pl']){
+    const go=()=>run(()=>find(k));$(k+'-go').addEventListener('click',go);
+    $(k+'-player').addEventListener('focus',()=>{if(!demo)warmRosters().then(()=>suggest(k));else for(const g of games)gameRoster(g)});
+    $(k+'-player').addEventListener('input',()=>suggest(k));$(k+'-player').addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.target.blur();go()}});
+    $(k+'-game').addEventListener('change',()=>{$(k+'-player').value='';if($(k+'-game').value)go()});
+    $(k+'-mk').addEventListener('change',()=>{if(FIND[k]){FIND[k].mk=$(k+'-mk').value;drawFind(k)}});
+    $(k+'-names').addEventListener('click',ev=>{const b=ev.target.closest('[data-name]');if(!b)return;$(k+'-player').value=b.dataset.name;fillGames();$(k+'-game').value=b.dataset.gl;go()});
+    $(k+'-out').addEventListener('click',ev=>{const n=ev.target.closest('[data-pick]');if(n){FIND[k].player=n.dataset.pick;$(k+'-player').value=n.dataset.pick;say(k,'Tap a price to '+(k==='st'?'get the analysis.':'add it to your parlay.'));drawFind(k);return}
+      const b=ev.target.closest('[data-row]');if(!b)return;
+      if(k==='st')pickStraight(b.dataset.row,true);else if(legs.includes(b.dataset.row)){legs=legs.filter(x=>x!==b.dataset.row);saveLegs();renderParlay();drawFind('pl')}else{addLeg(b.dataset.row);say('pl',legs.length+(legs.length===1?' leg':' legs')+' on your ticket. Search another player to add more.')}});
+  }
+  $('st-card').addEventListener('click',ev=>{const l=ev.target.closest('[data-leg]'),b=ev.target.closest('[data-row]');if(l){addLeg(l.dataset.leg);return}if(b){pickStraight(b.dataset.row,true);return}
+    if(ev.target.closest('[data-upd]')){const r=rows.find(x=>x.id===stId);if(r)run(()=>updateGames([r.gameId],'st'))}});
+  $('btn-p-refresh').addEventListener('click',()=>{const ids=[...new Set(legs.map(id=>rows.find(r=>r.id===id)).filter(Boolean).map(r=>r.gameId))];if(ids.length)run(()=>updateGames(ids,'pl'));else say('pl','Add a leg first.')});
+}
 
 /* ---------- views & events ---------- */
 function show(){const h=(location.hash||'#board').slice(1),v=['board','calculator','parlay','tracker','method'].includes(h)?h:'board';
-  for(const k of['board','calculator','parlay','tracker','method'])$('v-'+k).hidden=k!==v;
+  for(const k of['board','calculator','parlay','tracker','method'])$('v-'+k).hidden=k!==v;$('conn').hidden=v==='tracker'||v==='method';
   document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===v))}
 addEventListener('hashchange',show);
 for(const t of['input','change'])$('v-board').addEventListener(t,ev=>{if(ev.target.id==='q-sort')renderBoard();else critChanged()});
@@ -796,8 +957,8 @@ $('tab-match').addEventListener('click',()=>setTab('match'));$('tab-all').addEve
 $('list').addEventListener('click',ev=>{if(ev.target.closest('[data-all]')){setTab('all');return}
   const l=ev.target.closest('[data-leg]');if(l){addLeg(l.dataset.leg);l.disabled=true;l.textContent='In parlay';return}
   const b=ev.target.closest('[data-open]');if(!b)return;const r=rows.find(x=>x.id===b.dataset.open);if(!r)return;
-  fillForm(r);setEditing(r.id);renderCalc();location.hash='calculator';scrollTo(0,0)});
-$('btn-new').addEventListener('click',()=>{fillForm(DEF);setEditing(null);renderCalc();location.hash='calculator';scrollTo(0,0)});
+  FIND.st=null;say('st','');location.hash='calculator';pickStraight(r.id,false);scrollTo(0,0);setTimeout(()=>$('st-card').scrollIntoView({block:'start'}),60)});
+$('btn-new').addEventListener('click',()=>{stId=null;renderStraight();fillForm(DEF);setEditing(null);renderCalc();location.hash='calculator';$('st-manual').open=true;setTimeout(()=>$('st-manual').scrollIntoView({block:'start'}),60)});
 $('btn-reset').addEventListener('click',()=>{fillForm(DEF);setEditing(null);renderCalc()});
 $('btn-save').addEventListener('click',()=>saveForm(false));
 $('btn-copy').addEventListener('click',()=>saveForm(true));
@@ -822,7 +983,7 @@ const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLo
 const nick=s=>norm(s).split(' ').pop();
 const made=x=>x==null?0:num(String(x).split('-')[0]),att=x=>x==null?0:num(String(x).split('-')[1]);
 let searching=false,stopper=null;
-const status=t=>{$('k-status').textContent=t;if(searching)setBox('busy',t)};
+const status=t=>{$('k-status').textContent=t;if(searching)setBox('busy',t);if(sink)say(sink,t)};
 async function getJSON(url,label){
   let res;try{res=await fetch(url,stopper?{signal:stopper.signal}:undefined)}catch(e){if(stopper&&stopper.signal.aborted)throw new Error('Stopped.');throw new Error(label+': the request was blocked or you are offline. Open this file in Safari, Chrome or Edge (not a file preview).')}
   const rem=res.headers.get('x-requests-remaining');if(rem!=null){quota=rem;$('k-quota').textContent='Odds API requests remaining: '+rem}
@@ -937,7 +1098,7 @@ async function season(id){
 async function rosterIds(g){
   const map={};
   for(const t of[g.home,g.away]){if(!t.id)continue;try{const j=await getJSON(ESPN+'/teams/'+t.id+'/roster','ESPN roster');
-    for(const a of(j.athletes||[]).flatMap(x=>x.items||[x]))if(a&&a.id)map[norm(a.displayName||a.fullName)]={id:String(a.id),team:t.abbr,has:false}}catch(e){}}
+    for(const a of(j.athletes||[]).flatMap(x=>x.items||[x]))if(a&&a.id)map[norm(a.displayName||a.fullName)]={name:String(a.displayName||a.fullName),id:String(a.id),team:t.abbr,has:false}}catch(e){}}
   return map;
 }
 function gameClock(g){
@@ -1051,9 +1212,9 @@ function renderTracker(){
   $('t-body').innerHTML=body;
   if(list.length)$('t-note').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'. Court status is inferred from substitutions and plays, so it can lag or show Unknown. Minutes limits come from news headlines and can be missed. Players ESPN lists as out are set to Out in the model.';
 }
-async function run(fn){if(busy)return;busy=true;for(const b of['btn-test','btn-search','btn-stats','btn-track'])$(b).disabled=true;
+async function run(fn){if(busy)return;busy=true;for(const b of['btn-test','btn-search','btn-stats','btn-track','st-go','pl-go','btn-p-refresh'])$(b).disabled=true;
   try{await fn()}catch(e){status(e.message||'Something went wrong.')}
-  busy=false;for(const b of['btn-test','btn-search','btn-stats','btn-track'])$(b).disabled=false}
+  busy=false;for(const b of['btn-test','btn-search','btn-stats','btn-track','st-go','pl-go','btn-p-refresh'])$(b).disabled=false}
 function theKey(){const k=$('k-key').value.trim();if(!k)throw new Error('Paste your Odds API key first.');
   try{if($('k-rem').checked)localStorage.setItem('pvl-key',k);else localStorage.removeItem('pvl-key')}catch(e){}return encodeURIComponent(k)}
 async function testKey(){const k=theKey();status('Testing the key…');await getJSON(ODDS+'?apiKey='+k,'Odds API');status('The key works.'+(quota!=null?' Requests remaining: '+quota+'.':''))}
@@ -1085,7 +1246,7 @@ async function loadPrices(k,targets,books,mks,force){
     const field=g.state==='pre'?'pre':'live';
     for(const r of rows)if(r.gameId===g.id&&books.includes(r.book)&&mks.includes(r.market)&&r.source==='api')r[field]=''; // prices the app took down
     const n=addPrices(o,g,field);out.n+=n;if(!n)out.empty.push(g.label);
-    rows=rows.filter(r=>r.gameId!==g.id||r.source!=='api'||r.pre||r.live);
+    rows=rows.filter(r=>r.gameId!==g.id||r.source!=='api'||r.pre||r.live||legs.includes(r.id)||r.id===stId);
     for(const b of books)for(const m of mks)priced[keyOf(g,b,m)]=Date.now();
     if(g.state==='in'&&$('k-hist').checked&&!histTried[g.id]&&!out.histErr&&rows.some(r=>r.gameId===g.id&&(!r.pre||r.preSrc))){
       histTried[g.id]=1;status('Recovering pregame prices for '+g.label+'…');
@@ -1163,12 +1324,12 @@ $('btn-clear-pre').addEventListener('click',()=>{$('q-pre').value='';critChanged
 $('btn-search').addEventListener('click',()=>run(()=>search(false)));
 $('btn-stats').addEventListener('click',()=>run(statsOnly));
 $('btn-track').addEventListener('click',()=>run(async()=>{$('t-note').textContent='Refreshing…';await statsOnly();if(!games.some(g=>tracker[g.id]))$('t-note').textContent='Nothing to track yet. Pick games on Rankings or load props first.'}));
-$('k-date').addEventListener('change',()=>run(async()=>{gameSel.clear();await loadGames();renderBoard();status(games.length?games.length+' games on that date.':'No games on that date.')}));
-setInterval(()=>{if($('k-auto').checked&&!busy&&games.some(g=>g.state==='in'&&rows.some(r=>r.gameId===g.id)))run(statsOnly)},30000);
-$('btn-p-add').addEventListener('click',()=>addLeg($('p-pick').value));
-$('btn-p-clear').addEventListener('click',()=>{legs=[];saveLegs();renderParlay()});
+$('k-date').addEventListener('change',()=>run(async()=>{gameSel.clear();for(const k of['st','pl']){FIND[k]=null;drawFind(k);say(k,'')}await loadGames();renderBoard();status(games.length?games.length+' games on that date.':'No games on that date.')}));
+setInterval(()=>{if($('k-auto').checked&&!busy&&!document.hidden&&!/^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement||{}).tagName||'')&&games.some(g=>g.state==='in'&&rows.some(r=>r.gameId===g.id)))run(statsOnly)},30000);
+wireFinder();
+$('btn-p-clear').addEventListener('click',()=>{legs=[];saveLegs();renderParlay();drawFind('pl');renderStraight()});
 $('btn-leg').addEventListener('click',()=>{if(editing){addLeg(editing);location.hash='parlay';scrollTo(0,0)}});
-$('p-legs').addEventListener('click',ev=>{const b=ev.target.closest('[data-rm]');if(!b)return;legs=legs.filter(x=>x!==b.dataset.rm);saveLegs();renderParlay()});
+$('p-legs').addEventListener('click',ev=>{const b=ev.target.closest('[data-rm]');if(!b)return;legs=legs.filter(x=>x!==b.dataset.rm);saveLegs();renderParlay();drawFind('pl');renderStraight()});
 $('p-odds').addEventListener('input',renderParlay);$('p-stake').addEventListener('input',renderParlay);
 show();renderCalc();renderParlay();boot();
 </script>
