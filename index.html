@@ -85,6 +85,7 @@ nav a.on{background:var(--ink);color:var(--bg)}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:14px}.facts dt{color:var(--mute)}.facts dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .card2 table{width:100%;border-collapse:collapse;font-size:13px}.card2 th,.card2 td{text-align:right;padding:5px 4px;border-top:1px solid var(--line)}
 .card2 th:first-child,.card2 td:first-child{text-align:left}.card2 th{color:var(--mute);font-weight:500;border-top:0}.card2 tr.me td{font-weight:600}
+.g{color:var(--good)}.r{color:var(--bad)}.mv td{font-size:14px}
 .card2 .btn{padding:8px 12px;font-size:14px}.card2 .meta,.card2 .apps{display:flex}
 .diag ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
 input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px}
@@ -92,7 +93,8 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
 #s-box{border:1px solid var(--line);border-left:5px solid var(--mute);border-radius:8px;background:var(--bg);padding:11px 12px;font-size:14px}#s-status{font-weight:600}#s-read{color:var(--mute)}
 #s-box.busy,#s-box.stale{border-left-color:var(--accent)}#s-box.done{border-left-color:var(--good)}#s-box.fail{border-left-color:var(--bad)}
 #s-box.busy #s-status::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-#list.old{opacity:.45}#g-src{display:flex;flex-direction:column;gap:2px;font-size:13px}#g-src a{color:var(--accent);overflow-wrap:anywhere}
+.tabs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:4px}.tabs button{flex:1;border:0;background:none;border-radius:6px;padding:10px 4px;font-weight:600;color:var(--mute);cursor:pointer}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+#list.old{display:none}#g-src{display:flex;flex-direction:column;gap:2px;font-size:13px}#g-src a{color:var(--accent);overflow-wrap:anywhere}
 </style>
 <section id="v-board" style="display:flex;flex-direction:column;gap:14px">
   <div class="card">
@@ -103,13 +105,16 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
       <label>Game date<input type="date" id="k-date" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px"></label>
     </div>
     <label class="tog"><input type="checkbox" id="k-alt" checked>Include milestone lines (10+, 15+, 20+). Needed for heavy favorites like −300; doubles the quota used</label>
-    <label class="tog"><input type="checkbox" id="k-hist">Recover pregame prices for games already started (paid Odds API plans only; costs about 10× more)</label>
+    <label class="tog"><input type="checkbox" id="k-hist" checked>Recover pregame prices for games already started (needs a paid Odds API plan; up to 80 requests per game, once per game)</label>
     <label class="tog"><input type="checkbox" id="k-auto">Refresh live stats every 30 seconds (free)</label>
     <div class="acts">
       <button class="btn" id="btn-test" type="button">Test key</button>
       <button class="btn" id="btn-stats" type="button">Refresh live stats</button>
       <button class="btn" id="btn-demo" type="button">Try a sample game</button>
     </div>
+    <details><summary>Add pregame prices found on the web</summary><div style="display:flex;flex-direction:column;gap:8px;padding-top:8px">
+      <label>One per line: player, stat, line, odds, app<textarea id="w-text" rows="4" placeholder="Julius Randle, rebounds, 5+, -479, DraftKings" style="width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:16px/1.4 var(--body)"></textarea></label>
+      <div class="acts"><button class="btn" id="btn-web" type="button">Save for this game date</button></div><div class="muted" id="w-note"></div></div></details>
     <div class="muted" id="k-status">Paste your key, set what you want below, then tap Refresh rankings.</div>
     <div class="muted" id="k-quota"></div>
   </div>
@@ -129,10 +134,10 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
       <label>Stat<select id="q-market"><option value="">All stats</option><option value="pts">Points</option><option value="reb">Rebounds</option><option value="ast">Assists</option><option value="tpm">Made threes</option></select></label>
     </div>
     <div class="two">
-      <label>Rank by<select id="q-sort"><option value="roi">Best value (expected ROI)</option><option value="p">Most likely to hit</option><option value="shift">Biggest price improvement</option></select></label>
+      <label>Rank by<select id="q-sort"><option value="edge">Biggest edge over the price now</option><option value="roi">Best value (expected ROI)</option><option value="p">Most likely to hit</option><option value="shift">Biggest drop from pregame</option></select></label>
       <label>Show<select id="q-scope"><option value="all">Every app's price</option><option value="best">Best price per prop only</option></select></label>
     </div>
-    <label>How far from the player's norm<select id="q-sd"><option value="2">Hide long shots (more than 2 standard deviations)</option><option value="1.5">Within 1.5 standard deviations</option><option value="1">Within 1 standard deviation</option><option value="0">Show everything</option></select></label>
+    <label>Line must be close to the season average<select id="q-sd"><option value="1">Within 1 standard deviation</option><option value="1.5" selected>Within 1.5 standard deviations</option><option value="2">Within 2 standard deviations</option><option value="0">Any distance</option></select></label>
     <label class="tog"><input type="checkbox" id="q-pos">Only props with positive expected value</label>
     <div class="flabel">Odds to rank</div>
     <div class="two" style="align-items:end">
@@ -143,12 +148,14 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
     <div id="s-box" role="status"><div id="s-read"></div><div id="s-status"></div></div>
     <div class="acts"><button class="btn pri" id="btn-search" type="button">Refresh rankings</button><button class="btn" id="btn-stop" type="button" disabled>Stop</button></div>
     <div class="acts"><button class="btn sm" id="btn-reset-odds" type="button">Reset to −300 / +150</button><button class="btn sm" id="btn-clear-pre" type="button">Clear pregame filter</button></div>
-    <label class="tog"><input type="checkbox" id="q-await" checked>Also show live props with no saved pregame price (current odds still apply)</label>
+    <label class="tog"><input type="checkbox" id="q-risk" checked>Hide players who are out or have a reported minutes limit</label>
   </div>
   <div class="bar">
     <div class="muted" id="summary">Loading saved props…</div>
     <button class="btn pri" id="btn-new" type="button">Add a prop</button>
   </div>
+  <div class="tabs" role="tablist"><button type="button" role="tab" id="tab-match" aria-selected="true">Matches my odds</button><button type="button" role="tab" id="tab-all" aria-selected="false">Show everything</button></div>
+  <div class="muted" id="tab-note"></div>
   <div id="list"></div>
   <div class="bar"><span class="muted" id="store-note"></span><span class="acts"><button class="btn" id="btn-clear-ex" type="button" hidden>Remove example props</button><button class="btn" id="btn-clear-all" type="button" hidden>Remove all props</button></span></div>
 </section>
@@ -260,7 +267,7 @@ dt{color:var(--mute)}dd{margin:0;font-weight:600;text-align:right}
 <section id="v-parlay" hidden style="display:flex;flex-direction:column;gap:14px">
   <div class="card">
     <h2>Build a parlay</h2>
-    <label>Add a prop from your rankings<select id="p-pick"></select></label>
+    <label>Add a prop from the current rankings<select id="p-pick"></select></label>
     <div class="acts"><button class="btn pri" id="btn-p-add" type="button">Add leg</button><button class="btn" id="btn-p-clear" type="button">Clear legs</button></div>
     <div class="two">
       <label>Parlay odds offered (optional)<input type="text" id="p-odds" placeholder="Blank = leg prices multiplied"></label>
@@ -316,11 +323,15 @@ dt{color:var(--mute)}dd{margin:0;font-weight:600;text-align:right}
   <div class="card">
     <h2>How the model works</h2>
     <ol>
-      <li><b>Minutes left.</b> Game time remaining × the player's share of minutes (season share, blended with tonight's share once 6 minutes have been played). Foul trouble and a limited status cut it.</li>
-      <li><b>Regression and momentum.</b> The season average is the anchor. A last-5 average, when present, moves the baseline a quarter of the way toward recent form. Each prop shows how many standard deviations the line is from what the model expects, and long shots beyond 2 are hidden unless you ask for them. Shot or chance volume against the usual rate nudges the projection.</li>
+      <li><b>The question.</b> A prop was a heavy favorite before the game and pays more now. Did the price fall further than his real chances, given the time left?</li>
+      <li><b>Pregame price as a guide.</b> When a real pregame price is saved, the model moves 60% of the way from season numbers toward what the sportsbook implied, after removing an assumed 5% margin.</li>
+      <li><b>Minutes left.</b> Season and last-5 minutes, blended with tonight's rotation. Being on the court adds a little; being on the bench, foul trouble, an injury listing or a reported minutes limit takes some away.</li>
+      <li><b>Blowouts.</b> The spread, the score and the clock give the chance the game gets out of hand (18 or more). Regular starters then lose about their last 6 to 7 minutes.</li>
+      <li><b>Game total and spread.</b> Together they give each team's expected points. More than the team's average raises points, threes and assists; less lowers them. Rebounds lean on how many shots are being missed. These weights are judgment calls, not fitted to past results.</li>
+      <li><b>Regression and momentum.</b> The season average is the anchor. A last-5 average, when present, moves the baseline a quarter of the way toward recent form. Each prop shows how many standard deviations the line is from what the model expects, and the rankings keep only lines within the distance you choose from the season average (1.5 by default). Shot or chance volume against the usual rate nudges the projection.</li>
       <li><b>Rate.</b> Season production per minute, blended with tonight's pace. "Trust in season rate" sets how many minutes of tonight it takes to count as much as the season.</li>
-      <li><b>Chance to hit.</b> Remaining production is treated as random events (Poisson). Points are built from 1-, 2- and 3-point makes, so they swing more than rebounds or assists.</li>
-      <li><b>Exit risk.</b> A foul-out and a blowout each get a weight; in those cases the player gets about half the remaining minutes.</li>
+      <li><b>Chance to hit.</b> Remaining production is random (Poisson), widened by the player's own season standard deviation. Points are built from 1-, 2- and 3-point makes, so they swing more than rebounds or assists.</li>
+      <li><b>Exit risk.</b> Fouling out uses his season foul rate and tonight's fouls.</li>
       <li><b>Parlays.</b> The chance to win is every leg's chance multiplied together. The weakest leg is the one with the lowest chance; "share of losses" is how often that leg is among the misses when the parlay loses. Legs from the same game move together, which this does not model.</li>
       <li><b>Value.</b> Break-even = 1 ÷ decimal odds. Expected ROI = chance × decimal odds − 1. Fair odds = 1 ÷ chance.</li>
     </ol>
@@ -357,7 +368,9 @@ function pois(l,n){const a=new Array(n).fill(0);a[0]=Math.exp(-l);for(let k=1;k<
 function conv(a,b,n){const o=new Array(n).fill(0);for(let i=0;i<n;i++){if(!a[i])continue;for(let j=0;i+j<n;j++)o[i+j]+=a[i]*b[j]}return o}
 function step(a,s,n){const o=new Array(n).fill(0);for(let k=0;k*s<n;k++)o[k*s]=a[k];return o}
 function scoring(l,n){return conv(conv(pois(.2*l,n),step(pois(.25*l,n),2,n),n),step(pois(.1*l,n),3,n),n)}
-function tail(l,need,mk){ // P(remaining production >= need)
+const tailMemo=new Map();
+function tail(l,need,mk){const k=mk+need+'|'+l.toFixed(2);let v=tailMemo.get(k);if(v==null){v=tail0(l,need,mk);if(tailMemo.size>40000)tailMemo.clear();tailMemo.set(k,v)}return v}
+function tail0(l,need,mk){ // P(remaining production >= need)
   if(need<=0)return 1;if(l<=0)return 0;const n=need;let d;
   if(mk==='pts')d=scoring(l,n);
   else if(mk==='pra')d=conv(scoring(.62*l,n),pois(.38*l,n),n);
@@ -365,40 +378,58 @@ function tail(l,need,mk){ // P(remaining production >= need)
   return Math.max(0,Math.min(1,1-d.reduce((s,x)=>s+x,0)));
 }
 function clockMin(v){const s=String(v??'').trim();if(s.includes(':')){const[a,b]=s.split(':');return num(a)+num(b)/60}return num(s,12)}
+const EXTRA=['gameId','team','espnId','pfAvg','recMin','court','env','envPre','mu','muPre','limit','limitWhy','missPace','makePace'];
+const phi=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),q=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-q:q};
+const has=v=>v!=null&&v!==''&&isFinite(+v);
+/* one player, one line: minutes left first, then production in those minutes */
 function model(r,minFactor=1){
   const avg=num(r.avg,NaN),smin=num(r.min,NaN),line=num(r.line,NaN);
   if(!(avg>=0)||!(smin>0)||!(line>0))return null;
-  const per=Math.max(1,Math.min(5,Math.round(num(r.period,1)))),ot=per>4;
-  const ck=Math.max(0,Math.min(ot?5:12,clockMin(r.clock)));
-  const gameRem=ot?ck:(4-per)*12+ck, elapsed=ot?48+(5-ck):48-gameRem;
-  const played=Math.max(0,num(r.played)),cur=Math.max(0,num(r.cur)),fouls=Math.max(0,Math.round(num(r.fouls))),margin=Math.abs(num(r.margin));
-  let share=Math.min(1,smin/48);
+  const per=Math.max(1,Math.min(5,Math.round(num(r.period,1)))),ot=per>4,ck=Math.max(0,Math.min(ot?5:12,clockMin(r.clock)));
+  const gameRem=ot?ck:(4-per)*12+ck,elapsed=ot?48+(5-ck):48-gameRem;
+  const played=Math.max(0,num(r.played)),cur=Math.max(0,num(r.cur)),fouls=Math.max(0,Math.round(num(r.fouls))),recMin=num(r.recMin,0);
+  // 1. minutes left
+  const sminEff=recMin>0?.7*smin+.3*recMin:smin;let share=Math.min(1,sminEff/48);
   if(elapsed>=6&&played>0)share=.6*share+.4*Math.min(1,played/elapsed);
-  let rem=gameRem*share*minFactor;
+  let rem=gameRem*share;
+  if(elapsed>0&&r.court==='on')rem=Math.min(gameRem,rem+Math.min(1,rem*.1));
+  if(elapsed>0&&r.court==='off')rem-=per>=4&&ck<6?rem*.4:Math.min(1.5,rem*.2);
+  if(r.limit==='high')rem*=.75;else if(r.limit==='med')rem*=.93;
+  const trouble=!ot&&fouls<6&&fouls>=Math.min(5,per+1);if(trouble)rem*=.85;
   if(r.status==='out'||fouls>=6)rem=0;else if(r.status==='lim')rem*=.6;
-  if(!ot&&fouls>=Math.min(5,per+1)&&fouls<6)rem*=.85;
-  const frate=(2.5+fouls)/(34+played);
-  const pf=rem>0?tail(frate*rem,6-fouls,'x'):0;
-  const pb=rem>0?Math.max(0,Math.min(.75,(margin-10)/25))*Math.max(0,Math.min(1,elapsed/48)):0;
-  const K=Math.max(1,num(r.prior,36));
-  const recent=num(r.recent,0),avgEff=recent>0?.75*avg+.25*recent:avg; // momentum counts a quarter; the rest regresses to the season
-  const rate=(avgEff/smin*K+cur)/(K+played);
-  const vol=1+.3*(Math.max(.5,Math.min(1.6,num(r.vol,100)/100))-1); // volume is counted at 30%
-  const lam=rate*rem*Math.max(.1,num(r.pace,100)/100)*vol;
-  const need=Math.ceil(line-cur-1e-9);
-  const w0=(1-pf)*(1-pb),wb=(1-pf)*pb,wf=pf;
-  const p=w0*tail(lam,need,r.market)+wb*tail(lam*.55,need,r.market)+wf*tail(lam*.5,need,r.market);
-  const mix=w0+.55*wb+.5*wf;
-  const meanRem=lam*mix,sd=num(r.sd,0),sdRem=meanRem>0?(sd>0&&avgEff>0?sd*Math.sqrt(meanRem/avgEff):Math.sqrt((r.market==='pts'?2.1:1.3)*meanRem)):0;
+  rem=Math.max(0,rem*minFactor);
+  // 2. ways to lose minutes: fouling out, and a blowout (game spread + margin + time left)
+  const frate=((num(r.pfAvg,0)>0?num(r.pfAvg)/smin*34:2.5)+fouls)/(34+played),pf=rem>0?tail(frate*rem,6-fouls,'x'):0;
+  const mu=has(r.mu)?+r.mu:Math.abs(num(r.margin)),sdM=12.5*Math.sqrt(gameRem/48)+.01,big=1-phi((18-mu)/sdM)+phi((-18-mu)/sdM),base=.15*gameRem/48;
+  const pb=rem>0?Math.max(0,Math.min(.95,(big-base)/(1-base)))*(smin>=26?1:smin>=20?.5:0):0,remB=Math.max(0,rem-6.5);
+  // 3. production rate: season anchor, a quarter recent form, tonight blended in, then volume and game scoring
+  const K=Math.max(1,num(r.prior,36)),recent=num(r.recent,0),avgEff=recent>0?.75*avg+.25*recent:avg,rate=(avgEff/smin*K+cur)/(K+played);
+  const vol=1+.3*(Math.max(.5,Math.min(1.6,num(r.vol,100)/100))-1),env=has(r.env)?Math.max(.8,Math.min(1.25,+r.env)):1;
+  const perMin=(r.anchor||1)*rate*Math.max(.1,num(r.pace,100)/100)*vol*env,need=Math.ceil(line-cur-1e-9);
+  // 4. spread of outcomes: scoring randomness plus the player's own game-to-game swing
+  const sd=num(r.sd,0),unit=r.market==='pts'?2.1:1,cv=sd>0&&avg>0?Math.min(.4,Math.sqrt(Math.max(0,sd*sd-unit*avg)/(avg*avg)))*Math.sqrt(36/(36+played)):.15;
+  const X=[[-1.8,.1],[-.9,.22],[0,.36],[.9,.22],[1.8,.1]],T=l=>cv<.02?tail(l,need,r.market):X.reduce((s,[x,w])=>s+w*tail(l*Math.max(.05,1+cv*x),need,r.market),0);
+  const w0=(1-pf)*(1-pb),wb=(1-pf)*pb,p=w0*T(perMin*rem)+wb*T(perMin*remB)+pf*T(perMin*rem*.5);
+  const remMean=w0*rem+wb*remB+pf*rem*.5,meanRem=perMin*remMean,sdRem=meanRem>0?Math.sqrt(unit*meanRem+(cv*meanRem)**2):0;
   const z=need>0&&sdRem>0?(need-meanRem)/sdRem:null,hot=recent>0&&avg>0&&Math.abs(recent/avg-1)>=.12?recent/avg:0;
-  return{p,need,proj:cur+meanRem,rem:rem*mix,pf,pb,z,sdRem,sdKnown:sd>0,hot,recent,vol:num(r.vol,100),pregame:per===1&&ck>=12&&played===0};
+  return{p:Math.max(0,Math.min(1,p)),need,proj:cur+meanRem,rem:remMean,projMin:played+remMean,pf,pb,trouble,z,sdRem,sdKnown:sd>0,hot,recent,vol:num(r.vol,100),env,perMin,gameRem,pregame:per===1&&ck>=12&&played===0};
 }
+const light=r=>{const dPre=parseOdds(r.pre),dLive=parseOdds(r.live),d=dLive||dPre;return{dPre,dLive,d,be:d?1/d:null}};
+const preState=r=>Object.assign({},r,{period:'1',clock:'12:00',played:'0',cur:'0',fouls:'0',margin:'0',status:'ok',court:'',vol:'100',env:r.envPre,mu:has(r.muPre)?r.muPre:0,limit:r.limit==='high'?'high':''});
+/* The sportsbook's pregame price holds news the season average does not. Find the rate that would match it, then move 60% of the way there. */
+function anchorFor(r,dPre){
+  const q=Math.min(.97,1/dPre/1.05),b=preState(r),f=a=>{b.anchor=a;const m=model(b);return m?m.p:null};
+  if(f(1)==null)return 1;let lo=.6,hi=1.7;for(let i=0;i<9;i++){const a=(lo+hi)/2;if(f(a)<q)lo=a;else hi=a}
+  return 1+.6*((lo+hi)/2-1);
+}
+const priceMemo=new WeakMap(),SIG=['line','market','pre','live','avg','min','sd','recent','vol','period','clock','margin','cur','played','fouls','status','pace','prior','pfAvg','recMin','court','env','envPre','mu','muPre','limit'];
 function price(r){
-  const m=model(r),dPre=parseOdds(r.pre),dLive=parseOdds(r.live),d=dLive||dPre;
-  const o={m,dPre,dLive,d,usingPre:!dLive&&!!dPre,p:m?m.p:null,be:d?1/d:null,roi:null,stress:null,shift:null};
-  if(m&&d){o.roi=m.p*d-1;const s=model(r,.8);o.stressP=s.p;o.stress=s.p*d-1}
-  if(dPre&&dLive)o.shift=1/dPre-1/dLive;
-  return o;
+  const sig=SIG.map(k=>r[k]).join('|'),c=priceMemo.get(r);if(c&&c.sig===sig)return c.o;
+  const l=light(r),q=l.dPre?Object.assign({},r,{anchor:anchorFor(r,l.dPre)}):r,m=model(q),o=Object.assign({m,usingPre:!l.dLive&&!!l.dPre,p:m?m.p:null,roi:null,stress:null,shift:null,anchor:q.anchor||1},l);
+  if(m&&l.d){o.roi=m.p*l.d-1;const s=model(q,.8);o.stressP=s.p;o.stress=s.p*l.d-1}
+  if(l.dPre&&l.dLive)o.shift=1/l.dPre-1/l.dLive;
+  if(m)o.p0=m.pregame?m.p:model(preState(q)).p;
+  priceMemo.set(r,{sig,o});return o;
 }
 
 function explain(r,e){
@@ -413,6 +444,7 @@ function explain(r,e){
       const usual=num(r.avg)/num(r.min);if(usual>0)s.push('That takes '+(m.need/m.rem/usual).toFixed(1)+' times the season rate the rest of the way.')}
     if(m.recent>0)s.push('Recent form is '+m.recent+' over the last 5 against a season '+num(r.avg)+'. The model moves a quarter of the way toward recent form, because streaks mostly regress to the season average.');
     if(Math.abs(m.vol-100)>=10)s.push('Tonight\u2019s shot or chance volume is '+Math.round(m.vol)+'% of usual, which the model counts partly.');
+    {const f=factors(r,e);if(f.good.length)s.push('Helping: '+f.good.join('; ')+'.');if(f.bad.length)s.push('Hurting: '+f.bad.join('; ')+'.')}
     if(m.z!=null)s.push('The line sits '+Math.abs(m.z).toFixed(1)+' standard deviations '+(m.z>=0?'above':'below')+' what the model expects'+(m.sdKnown?'':' (swing estimated, no game log)')+(m.z>2?', a long shot by this player\u2019s own history.':'.'));
     const rk=[];if(m.pb>=.05)rk.push('a blowout benching ('+pct(m.pb,0)+')');if(m.pf>=.05)rk.push('fouling out ('+pct(m.pf,0)+')');if(r.status==='lim')rk.push('limited minutes');
     s.push('It fails if production falls short in that time'+(rk.length?'; the main added risks are '+rk.join(' and ')+'.':'.'));
@@ -428,6 +460,9 @@ function shortWhy(r,m){
 /* ---------- storage ---------- */
 let rows=[],editing=null,loaded=false,games=[];const gameSel=new Set();
 const LS='pvl-props';
+let saved={pre:{},line:{},at:{}};try{saved=Object.assign(saved,JSON.parse(localStorage.getItem('pvl-pregame')||'{}'))}catch(e){}
+function savePregame(){for(const g in saved.at)if(Date.now()-saved.at[g]>48*3600e3){delete saved.at[g];delete saved.pre[g];delete saved.line[g]}
+  try{localStorage.setItem('pvl-pregame',JSON.stringify(saved));return true}catch(e){return false}}
 function loadLocal(){try{rows=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){rows=[]}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(rows.filter(r=>r.gameId!=='demo')))}catch(e){}}
 async function putRow(r){const i=rows.findIndex(x=>x.id===r.id);if(i>=0)rows[i]=r;else rows.push(r);saveLocal();renderBoard()}
@@ -457,43 +492,54 @@ function readOdds(id,sign){ // unsigned 300 means -300 in the pregame box and +3
 }
 function readCrit(){
   const pre=readOdds('q-pre','-'),live=readOdds('q-live','+');
-  return{books:[...document.querySelectorAll('.bk:checked')].map(e=>e.value),pre:pre.d,preBad:pre.bad,live:live.d,liveBad:live.bad,q:$('q-text').value.trim().toLowerCase(),mk:$('q-market').value,pos:$('q-pos').checked,sd:num($('q-sd').value,0),games:[...gameSel],scope:$('q-scope').value,wait:$('q-await').checked};
+  return{books:[...document.querySelectorAll('.bk:checked')].map(e=>e.value),pre:pre.d,preBad:pre.bad,live:live.d,liveBad:live.bad,q:$('q-text').value.trim().toLowerCase(),mk:$('q-market').value,pos:$('q-pos').checked,sd:num($('q-sd').value,0),games:[...gameSel],scope:$('q-scope').value,risk:$('q-risk').checked};
 }
 const critKey=c=>JSON.stringify(c);
 function critText(c){
   if(c.preBad)return 'The pregame odds could not be read. Type them like −300.';
   if(c.liveBad)return 'The current odds could not be read. Type them like +150.';
-  return 'Pregame: '+(c.pre?am(c.pre)+' or more favored':'any odds')+' · Current: '+(c.live?am(c.live)+' or higher payout':'any odds');
+  return 'Pregame: '+(c.pre?am(c.pre)+' or more favored':'any odds')+' · Current: '+(c.live?am(c.live)+' or higher payout':'any odds')+' · Line: '+(c.sd?'within '+c.sd+' SD of season average':'any distance');
 }
 function setBox(state,text){$('s-box').className=state;$('s-status').textContent=text;$('list').classList.toggle('old',state==='stale'||state==='busy')}
 const gameOf=r=>games.find(g=>g.id===r.gameId);
 /* each rule returns true to keep the prop; label finishes "N were removed because ..." */
-const RULES=[
-  ['date','they are from another date',(x)=>!x.r.gameId||!games.length||!!x.g],
-  ['over','the game is over',(x)=>!(x.g&&x.g.state==='post')],
-  ['hit','the player already reached the line',(x)=>!(x.e.m&&x.e.m.need<=0&&!x.e.m.pregame)],
-  ['nolive','the app has no live price up right now',(x)=>!(x.g&&x.g.state==='in'&&!x.e.dLive)],
+const sdGap=r=>{const a=num(r.avg,NaN),s=num(r.sd,0);return String(r.avg)!==''&&isFinite(a)&&s>0?(num(r.line)-a)/s:null}; // + means the line is above the season average
+const RULES=[ // quick checks first; the last ones need the full model
+  ['date','they are from another date',x=>!x.r.gameId||!games.length||!!x.g],
+  ['over','the game is over',x=>!(x.g&&x.g.state==='post')],
+  ['hit','the player already reached the line',x=>!(x.g&&x.g.state==='in'&&num(x.r.cur)>=num(x.r.line))],
+  ['nolive','the app has no live price up right now',x=>!(x.g&&x.g.state==='in'&&!x.l.dLive)],
   ['games','they are not in the games you picked',(x,c)=>!c.games.length||c.games.includes(x.r.game||'')],
   ['books','they are at apps you switched off',(x,c)=>c.books.includes(BOOKS[x.r.book]?x.r.book:'ot')],
   ['mk','they are a different stat',(x,c)=>!c.mk||x.r.market===c.mk],
   ['q','they do not match your player or game search',(x,c)=>!c.q||((x.r.player||'')+' '+(x.r.game||'')).toLowerCase().includes(c.q)],
-  ['nopre','no pregame price was saved for them',(x,c)=>!c.pre||!!x.e.dPre||(c.wait&&x.g&&x.g.state==='in')],
-  ['pre','the pregame odds were not favored enough',(x,c)=>!c.pre||!x.e.dPre||x.e.dPre<=c.pre+1e-9],
-  ['live','the current price is shorter than you asked for',(x,c)=>!c.live||(x.e.d&&x.e.d>=c.live-1e-9)],
-  ['sd','they are too far from the player\u2019s norm (long shots)',(x,c)=>!c.sd||!x.e.m||x.e.m.z==null||x.e.m.z<=c.sd],
+  ['live','the current price is shorter than you asked for',(x,c)=>!c.live||(x.l.d&&x.l.d>=c.live-1e-9)],
+  ['nopre','no pregame price was saved for them',(x,c)=>!c.pre||!!x.l.dPre],
+  ['pre','they were not favored enough before the game',(x,c)=>!c.pre||!x.l.dPre||x.l.dPre<=c.pre+1e-9],
+  ['nosd','no season average and standard deviation were found, so distance could not be checked',(x,c)=>!c.sd||sdGap(x.r)!=null],
+  ['sd','the line is too far from the player\u2019s season average',(x,c)=>!c.sd||sdGap(x.r)==null||Math.abs(sdGap(x.r))<=c.sd+1e-9],
+  ['risk','the player is out or has a reported minutes limit',(x,c)=>!c.risk||(x.r.status!=='out'&&x.r.limit!=='high')]
+],DEEP=[
+  ['reach','the player would need a long shot from here to get there',(x,c)=>!c.sd||!x.e.m||x.e.m.z==null||x.e.m.z<=c.sd+1e-9],
   ['pos','their expected value is not positive',(x,c)=>!c.pos||(x.e.roi!=null&&x.e.roi>0)]
 ];
-function evaluate(c){
-  const all=rows.filter(r=>MK[r.market]).map(r=>({r,e:price(r),g:gameOf(r)})),only={},out=[],first={};
-  for(const x of all){const f=RULES.filter(k=>!k[2](x,c));if(!f.length)out.push(x);else{first[f[0][0]]=(first[f[0][0]]||0)+1;if(f.length===1)only[f[0][0]]=(only[f[0][0]]||0)+1}}
+const BASE=8; // the first rules are about which games, apps and players; the rest are the odds and safety filters
+let view='match';
+function evaluate(c,everything){
+  const all=[],only={},out=[],first={},R1=everything?RULES.slice(0,BASE):RULES,R2=everything?[]:DEEP;
+  for(const r of rows){if(!MK[r.market])continue;const x={r,l:light(r),g:gameOf(r)};all.push(x);
+    let f=R1.filter(k=>!k[2](x,c));if(f.length<2&&R2.length){x.e=price(r);f=f.concat(R2.filter(k=>!k[2](x,c)))}
+    if(!f.length)out.push(x);else{first[f[0][0]]=(first[f[0][0]]||0)+1;if(f.length===1)only[f[0][0]]=(only[f[0][0]]||0)+1}}
   return{all,out,first,only};
 }
 function visible(){
-  const R=evaluate(crit||readCrit());let out=R.out;
-  if((crit||readCrit()).scope==='best'){const best=new Map();for(const x of out){const k=propKey(x.r),b=best.get(k);if(!b||(x.e.d||0)>(b.e.d||0))best.set(k,x)}out=[...best.values()]}
-  const key=$('q-sort').value,val=x=>{const v=key==='roi'?x.e.roi:key==='p'?x.e.p:x.e.shift;return v==null?-Infinity:v};
-  R.out=out.sort((a,b)=>val(b)-val(a));return R;
+  const c=crit||readCrit(),R=evaluate(c,view==='all');let out=R.out;
+  for(const x of out){x.e=x.e||price(x.r);x.est=!x.l.dPre&&!!(x.g&&x.g.state==='in')&&x.e.p0>0;x.p0odds=x.l.dPre?1/x.l.dPre:null}
+  if(c.scope==='best'){const best=new Map();for(const x of out){const k=propKey(x.r),b=best.get(k);if(!b||(x.e.d||0)>(b.e.d||0))best.set(k,x)}out=[...best.values()]}
+  const key=$('q-sort').value,val=x=>{const v=key==='roi'?x.e.roi:key==='p'?x.e.p:key==='edge'?(x.e.p!=null&&x.e.be!=null?x.e.p-x.e.be:null):(x.p0odds!=null&&x.e.dLive?x.p0odds-x.e.be:null);return v==null?-Infinity:v};
+  R.out=out.map(x=>[val(x),x]).sort((a,b)=>b[0]-a[0]).map(a=>a[1]);return R;
 }
+function setTab(v){view=v;$('tab-match').setAttribute('aria-selected',v==='match');$('tab-all').setAttribute('aria-selected',v==='all');renderBoard()}
 const propKey=r=>[(r.player||'').toLowerCase().trim(),r.market,num(r.line),(r.game||'').toLowerCase().trim()].join('|');
 function appPrices(r){ // every app's current price for the same prop
   const k=propKey(r),by={};
@@ -512,63 +558,105 @@ const SN={pts:'Points',reb:'Rebounds',ast:'Assists',tpm:'Threes'},f1=x=>x==null|
 function paceOf(r,m,mk){ // tonight's own rate carried through the minutes the model expects are left
   const P=players[pkey(r)];if(!P||!P.t||!(P.t.min>0)||!m)return null;return P.t[mk]+P.t[mk]/P.t.min*m.rem;
 }
-function volumeText(r,m){
-  const P=players[pkey(r)];if(!P||!P.s)return 'No game log found';
-  const s=P.s,t=P.t,live=t&&t.min>0,left=m?m.rem:0,shot=(k,name)=>live?t[k]+' '+name+' in '+t.min+' min, on pace for '+f1(t[k]+t[k]/t.min*left)+' (usual '+f1(s[k])+')':f1(s[k])+' '+name+' a game';
-  if(r.market==='pts')return shot('fga','shots')+' · '+shot('fta','free throws');
-  if(r.market==='tpm')return shot('tpa','three-point tries');
-  const u=s.avg[r.market]/s.min*36,n=SN[r.market].toLowerCase();
-  return live?f1(t[r.market]/t.min*36)+' '+n+' per 36 min tonight (usual '+f1(u)+')':f1(u)+' '+n+' per 36 min, '+f1(s.min)+' min a game';
+function volumeRows(r,m){ // [label, text] pairs: tonight, on pace for, and the season norm
+  const P=players[pkey(r)];if(!P||!P.s)return[['Volume','No game log found']];
+  const s=P.s,t=P.t,live=t&&t.min>0,left=m?m.rem:0;
+  const line=(k,label)=>{if(!live)return[label,f1(s[k])+' a game'];const pc=t[k]+t[k]/t.min*left,u=s[k];return[label,t[k]+' so far, on pace for '+f1(pc)+' vs '+f1(u)+' usual'+(u>0?' ('+(pc>=u?'+':'−')+Math.abs(Math.round((pc/u-1)*100))+'%)':'')]};
+  if(r.market==='pts')return[line('fga','Shots'),line('tpa','Three-point tries'),line('fta','Free throws')];
+  if(r.market==='tpm')return[line('tpa','Three-point tries'),line('fga','All shots')];
+  const u36=s.avg[r.market]/s.min*36,n=SN[r.market].toLowerCase(),rows=[[SN[r.market]+' per 36 min',(live?f1(t[r.market]/t.min*36)+' tonight vs ':'')+f1(u36)+' usual']];
+  const pace=r.market==='reb'?r.missPace:r.makePace;
+  if(live&&has(pace))rows.push([r.market==='reb'?'Missed shots to rebound':'Team baskets to assist',Math.round(pace*100)+'% of a normal game\u2019s pace']);
+  rows.push(['Minutes a game',f1(s.min)]);return rows;
 }
 function hitText(r){
   const P=players[pkey(r)],a=P&&P.s&&P.s.games&&P.s.games[r.market];if(!a||!a.length)return '—';
   const L=num(r.line),h=a.filter(x=>x>=L).length,l5=a.slice(0,5);return h+' of '+a.length+' games ('+Math.round(h/a.length*100)+'%) · last '+l5.length+': '+l5.filter(x=>x>=L).length;
 }
-function flags(r,e,g){
-  const m=e.m,t=[],P=players[pkey(r)],T=tracker[r.gameId],tp=T&&T.players.find(p=>norm(p.name)===norm(r.player)),tag=(s)=>'<span class="tag">'+esc(s)+'</span>';
-  if(g&&g.state==='in'&&tp&&!tp.ejected&&tp.pf<6&&!tp.out)t.push(tag(tp.court==='on'?'On court':tp.court==='off'?'On bench':'Court unknown'));
-  if(tp&&tp.ejected)t.push(tag('Ejected'));else if(num(r.fouls)>=6)t.push(tag('Fouled out'));else if(r.status==='out')t.push(tag('Listed out'));
-  else if(g&&g.state==='in'&&g.period<=4&&num(r.fouls)>=Math.min(5,Math.max(1,g.period)+1))t.push(tag('Foul trouble · '+num(r.fouls)));
-  const inj=T&&T.inj[norm(r.player)];if(inj&&r.status!=='out')t.push(tag(inj));
-  if(news.some(a=>a.t.includes(norm(r.player))))t.push(tag('Possible minutes limit'));
-  if(m&&m.pb>=.1)t.push(tag('Blowout risk '+pct(m.pb,0)));
-  if(m&&m.z!=null&&m.z>2)t.push(tag('Long shot'));
-  if(m&&m.hot)t.push(tag(m.hot>1?'Hot last 5':'Cold last 5'));
-  if(r.example)t.push(tag('Example'));
-  if(r.source==='api'&&r.foundAt)t.push(tag('Price '+new Date(r.foundAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})));
-  return t.join('');
+function gameText(r,g){
+  const L=g&&saved.line[g.id];if(!L||!(L.pre||L.live))return 'No total or spread found';
+  const now=g.state==='in'?L.live:null,q=now||L.pre,sp=x=>x.spread==null?'':x.spread===0?'even':(x.spread<0?g.home.abbr:g.away.abbr)+' −'+Math.abs(x.spread);
+  const home=r.team===g.home.abbr,mine=home?g.home:g.away,imp=q.total!=null&&q.spread!=null&&r.team?q.total/2+(home?-1:1)*q.spread/2:null;
+  return 'Total '+(now&&L.pre&&L.pre.total!=null?L.pre.total+' pregame → '+now.total+' now':(q.total!=null?q.total+(g.state==='in'&&!now?' (pregame)':''):'—'))+' · '+(sp(q)||'no spread')+(imp?' · '+mine.abbr+' expected '+f1(imp)+(mine.ppg?' vs '+f1(mine.ppg)+' average':''):'');
+}
+function risks(r,e,g){
+  const m=e.m;if(!m)return null;const live=g&&g.state==='in',f=num(r.fouls);
+  return{foul:f>=6?'Fouled out':(m.trouble||m.pf>=.2?'High':m.pf>=.07||(live&&f>=g.period&&f>=2)?'Medium':'Low')+(live?' · '+f+' foul'+(f===1?'':'s')+' in Q'+Math.min(g.period,4):'')+' · '+pct(m.pf,0)+' to foul out',
+    mins:r.status==='out'?'Out':(r.limit==='high'?'High':r.limit==='med'?'Medium':'Low')+(r.limitWhy?' · '+r.limitWhy:''),blow:(m.pb>=.35?'High':m.pb>=.12?'Medium':'Low')+' · '+pct(m.pb,0)+' to lose late minutes'};
+}
+function factors(r,e){
+  const m=e.m,good=[],bad=[],P=players[pkey(r)];if(!m||m.need<=0||r.status==='out')return{good,bad};
+  const g=gameOf(r),live=g?g.state==='in':!m.pregame,usual=num(r.avg)/num(r.min);
+  if(live&&m.rem>0&&usual>0){const x=m.need/m.rem/usual;if(x<=.95)good.push('needs only '+x.toFixed(1)+'× his usual rate');else if(x>=1.15)bad.push('needs '+x.toFixed(1)+'× his usual rate')}
+  if(live&&r.court==='on')good.push('on the court now');if(live&&r.court==='off')bad.push('on the bench now');
+  if(m.trouble)bad.push('foul trouble ('+num(r.fouls)+')');else if(m.pf>=.12)bad.push(pct(m.pf,0)+' chance to foul out');
+  if(r.limit)bad.push(r.limitWhy||'minutes may be limited');
+  if(m.pb>=.12)bad.push(pct(m.pb,0)+' blowout risk cutting late minutes');
+  if(m.vol>=110)good.push('shot volume '+Math.round(m.vol)+'% of usual');else if(m.vol<=90)bad.push('shot volume only '+Math.round(m.vol)+'% of usual');
+  if(m.env>=1.03)good.push('game set up for more '+(r.market==='reb'?'rebounds':'scoring')+' than usual');else if(m.env<=.97)bad.push('game set up for less '+(r.market==='reb'?'rebounding':'scoring')+' than usual');
+  if(m.hot>1)good.push('last 5 above his season average');else if(m.hot)bad.push('last 5 below his season average');
+  const a=P&&P.s&&P.s.games&&P.s.games[r.market];if(a&&a.length>=8){const q=a.filter(v=>v>=num(r.line)).length/a.length;if(q>=.7)good.push('cleared this line in '+Math.round(q*100)+'% of games');else if(q<.45)bad.push('cleared this line in only '+Math.round(q*100)+'% of games')}
+  return{good,bad};
+}
+function priceGap(r,e){ // how far this app's price is from the shortest one elsewhere, in chance points
+  const a=appPrices(r);return a.length>1&&e.d?Math.max(...a.map(q=>1/q.d))-1/e.d:0;
+}
+function verdict(x){
+  const{e,g}=x,m=e.m,live=g?g.state==='in':m&&!m.pregame;if(!m)return['','No season numbers were found, so this cannot be judged.'];
+  if(!e.d)return['','No price to compare.'];const edge=e.p-e.be;
+  if(live&&priceGap(x.r,e)>=.1)return['','Check this price in the app first. Another app is much shorter, so this one may be out of date'];
+  if(live&&edge>=.25)return['','The model and the price are far apart. That usually means the price is old or the model is missing news, so check before trusting it'];
+  if(!live)return[edge>=.03?'pos':'',edge>=.03?'Good price before the game':'Pregame favorite to watch. Its price is saved; refresh once the game is live to see if it opens up.'];
+  if(edge>=.04&&e.stress>0)return['pos','Price fell more than his chances did'];
+  if(edge>0)return['','Thin edge: it disappears if he loses minutes'];
+  return['neg','The drop looks deserved: his chances fell about as much as the price, or more'];
 }
 function propCard(x,i){
-  const{r,e,g}=x,m=e.m,bk=BOOKS[r.book]?r.book:'ot',P=players[pkey(r)],live=P&&P.t&&P.t.min>0,avg=num(r.avg,NaN),sd=num(r.sd,0),line=num(r.line);
-  const odds=e.dPre&&e.dLive?am(e.dPre)+' pregame → <b>'+am(e.dLive)+'</b> now':e.dLive?'<b>'+am(e.dLive)+'</b> now (no pregame price saved)':e.dPre?'<b>'+am(e.dPre)+'</b> pregame':'No price';
-  const row=(a,b)=>'<dt>'+a+'</dt><dd>'+b+'</dd>',pace=paceOf(r,m,r.market);
-  const facts=row('Season average',isFinite(avg)&&r.avg!==''?f1(avg)+(sd>0?' ± '+f1(sd)+' SD':'')+(num(r.recent)>0?' · last 5: '+f1(num(r.recent)):''):'Not found')+
-    (sd>0&&isFinite(avg)?row('Line vs season average',Math.abs((line-avg)/sd).toFixed(1)+' SD '+(line>=avg?'above':'below')):'')+
-    (m&&m.z!=null?row('Line vs tonight\u2019s projection',Math.abs(m.z).toFixed(1)+' SD '+(m.z>=0?'above':'below')):'')+
-    (pace!=null?row('On pace to finish with',f1(pace)):'')+(m?row('Model projects',f1(m.proj)):'')+
-    row('Volume',esc(volumeText(r,m)))+row('Cleared '+line+'+ this season',hitText(r))+
-    (live?row('So far',num(r.cur)+' in '+num(r.played)+' min · '+num(r.fouls)+' fouls · about '+f1(m?m.rem:0)+' min left'):'')+
+  const{r,e,g}=x,m=e.m,bk=BOOKS[r.book]?r.book:'ot',P=players[pkey(r)],live=P&&P.t&&P.t.min>0,inPlay=g?g.state==='in':m&&!m.pregame,avg=num(r.avg,NaN),sd=num(r.sd,0),line=num(r.line),gap=sdGap(r);
+  const V=verdict(x),K=risks(r,e,g),F=factors(r,e),row=(a,b)=>'<dt>'+a+'</dt><dd>'+esc(b)+'</dd>',pace=paceOf(r,m,r.market),u=num(r.avg)/num(r.min)*36;
+  const T=tracker[r.gameId],tp=T&&T.players.find(p=>norm(p.name)===norm(r.player)),inj=T&&T.inj[norm(r.player)];
+  const preTxt=e.dPre?am(e.dPre):x.est?'est. '+am(1/Math.min(.995,e.p0)):'not saved';
+  const move='<table class="mv"><tr><th></th><th>Pregame</th><th>'+(inPlay?'Now':'If it goes live')+'</th></tr>'+
+    '<tr class="me"><td>Odds at '+esc(BOOKS[bk])+'</td><td>'+preTxt+'</td><td>'+(e.dLive?am(e.dLive):'—')+'</td></tr>'+
+    '<tr><td>Chance the odds imply</td><td>'+(e.dPre?pct(1/e.dPre,0):'—')+'</td><td>'+(e.dLive?pct(1/e.dLive,0):'—')+'</td></tr>'+
+    '<tr><td>Model\u2019s chance</td><td>'+pct(e.p0,0)+'</td><td>'+(inPlay?pct(e.p,0):'—')+'</td></tr></table>'+(r.preSrc?'<span class="muted">Pregame price: '+esc(r.preSrc)+'</span>':'')+(x.est?'<span class="muted">The pregame price is the model\u2019s estimate, not a real sportsbook price.</span>':'');
+  let say='';
+  if(m&&inPlay&&m.need>0){say=(r.player||'He')+' has '+num(r.cur)+' and needs '+m.need+' more. The model gives him about '+f1(m.rem)+' more minutes, so he needs '+f1(m.need/Math.max(.1,m.rem)*36)+' per 36 minutes against his usual '+f1(u)+'.';
+    if(e.dPre&&e.dLive)say+=' The odds dropped '+Math.round((1/e.dPre-1/e.dLive)*100)+' points. The model\u2019s chance '+(e.p<=e.p0?'fell ':'rose ')+Math.abs(Math.round((e.p0-e.p)*100))+'.'}
+  else if(m&&m.pregame)say='The model projects '+f1(m.proj)+' in '+f1(m.projMin)+' minutes against a line of '+line+'.';
+  const court=!inPlay?'Game not started':tp?(tp.ejected?'Ejected':tp.pf>=6?'Fouled out':tp.court==='on'?'On the court':tp.court==='off'?'On the bench':'Unknown right now'):'Unknown right now';
+  const pg=priceGap(r,e);
+  const facts=(pg>=.1?row('Price warning','Another app implies '+Math.round(pg*100)+' points more chance than this one'):'')+(m?row('On the court',court)+row('Minutes',(live?P.t.min+' played + about '+f1(m.rem)+' more = '+f1(m.projMin):f1(m.projMin)+' projected')+' · usual '+f1(num(r.min))+(num(r.recMin)>0?' · last 5: '+f1(num(r.recMin)):'')):'')+
+    (K?row('Foul trouble risk',K.foul)+row('Minutes restriction risk',K.mins+(inj&&!String(r.limitWhy||'').includes(inj)?' · '+inj:''))+row('Blowout risk',K.blow):'')+
+    volumeRows(r,m).map(v=>row(v[0],v[1])).join('')+
+    (pace!=null?row('On pace to finish with',f1(pace)+' '+SN[r.market].toLowerCase()):'')+(m?row('Model projects',f1(m.proj)):'')+
+    row('Season average',isFinite(avg)&&r.avg!==''?f1(avg)+(sd>0?' ± '+f1(sd)+' SD':'')+(num(r.recent)>0?' · last 5: '+f1(num(r.recent)):''):'Not found')+
+    (gap!=null?row('Line vs season average',Math.abs(gap).toFixed(1)+' SD '+(gap>=0?'above':'below')):'')+
+    row('Cleared '+line+'+ this season',hitText(r))+row('Game total and spread',gameText(r,g))+
     (e.stress!=null?row('If he loses 20% of minutes',pct(e.stressP,0)+' to hit'):'');
   const table=P&&P.s?'<details><summary>All four stats</summary><table><tr><th>Stat</th>'+(live?'<th>Now</th><th>On pace</th>':'')+'<th>Average ± SD</th><th>Last 5</th></tr>'+
     Object.keys(SN).map(k=>'<tr'+(k===r.market?' class="me"':'')+'><td>'+SN[k]+'</td>'+(live?'<td>'+P.t[k]+'</td><td>'+f1(paceOf(r,m,k))+'</td>':'')+'<td>'+f1(P.s.avg[k])+' ± '+f1(P.s.sd[k])+'</td><td>'+f1(P.s.recent[k])+'</td></tr>').join('')+'</table></details>':'';
   return '<article class="card2"><div class="hd"><span class="rk">'+(i+1)+'</span><span class="who"><b>'+esc(r.player||'Unnamed')+'</b><small>'+esc(line)+'+ '+esc(MK[r.market])+(r.game?' · '+esc(r.game):'')+' · '+esc(g&&g.state==='pre'?'Not started':stateText(r,m).split(' · ')[0])+'</small></span>'+
     '<span class="roi '+(e.roi==null?'':e.roi>0?'pos':'neg')+'">'+(e.roi==null?'—':spct(e.roi)+' ROI')+'</span></div>'+
-    '<div class="meta"><span class="bkp"><i class="dot '+bk+'"></i>'+esc(BOOKS[bk])+'</span><span>'+odds+'</span></div>'+
+    move+'<div class="verdict '+V[0]+'">'+esc(V[1])+'</div>'+
     '<div class="odds"><div><b>'+pct(e.p,0)+'</b><span>Success</span></div><div><b>'+(e.p==null?'—':pct(1-e.p,0))+'</b><span>Fail</span></div><div><b>'+pct(e.be,0)+'</b><span>Needed at this price</span></div></div>'+
+    (say?'<span>'+esc(say)+'</span>':'')+
+    (F.good.length?'<span><b class="g">Helping:</b> '+esc(F.good.join(', '))+'.</span>':'')+(F.bad.length?'<span><b class="r">Hurting:</b> '+esc(F.bad.join(', '))+'.</span>':'')+
     '<dl class="facts">'+facts+'</dl>'+table+
     '<div class="apps">'+appPrices(r).map(a=>'<span class="bkp'+(a.best?' best':'')+'"><i class="dot '+a.b+'"></i>'+esc(BOOKS[a.b])+' <b>'+am(a.d)+'</b>'+(a.best?' best':'')+'</span>').join('')+'</div>'+
-    '<div class="meta">'+flags(r,e,g)+'</div>'+
+    '<div class="meta">'+(r.example?'<span class="tag">Example</span>':'')+(r.source==='api'&&r.foundAt?'<span class="tag">Price '+esc(new Date(r.foundAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}))+'</span>':'')+'</div>'+
     '<div class="acts"><button type="button" class="btn" data-open="'+esc(r.id)+'">Full analysis</button><button type="button" class="btn" data-leg="'+esc(r.id)+'"'+(legs.includes(r.id)?' disabled':'')+'>'+(legs.includes(r.id)?'In parlay':'Add to parlay')+'</button></div></article>';
 }
 function emptyReason(R,c){
+  if(view==='all')return '<div class="card"><b>No props are open right now.</b><span class="muted">Nothing is posted for the games and apps you picked, or the games are over.</span></div>';
   const li=[],n=x=>x.toLocaleString();
-  for(const k of RULES)if(R.first[k[0]])li.push('<li>'+n(R.first[k[0]])+' because '+esc(k[1])+'</li>');
+  for(const k of RULES.concat(DEEP))if(R.first[k[0]])li.push('<li>'+n(R.first[k[0]])+' because '+esc(k[1])+'</li>');
   const tips=[],cand=R.all.filter(x=>x.g&&x.g.state!=='post'),notStarted=cand.length&&cand.every(x=>x.g.state==='pre');
   if(c.pre&&c.live&&c.live>c.pre&&notStarted)tips.push('None of these games have started. A prop only moves from '+am(c.pre)+' to '+am(c.live)+' after tip-off, so search again once games are live, or clear one of the two odds boxes.');
-  if(R.first.nopre)tips.push('To compare pregame with live, search once before tip-off so the pregame price is saved. After tip-off, a paid Odds API plan can recover it with the checkbox at the top.');
-  const LB={pre:'the pregame odds',live:'the current price',sd:'the long-shot limit',pos:'positive value only',mk:'the stat',books:'the apps',games:'the games',q:'the player search'};
+  if(R.first.nopre)tips.push('Your pregame odds can only be checked if the pregame price was saved. Refresh once before tip-off to save it, or use a paid Odds API plan with the recover checkbox at the top.');
+  const LB={pre:'the pregame odds',live:'the current price',sd:'the season-average distance',reach:'the season-average distance',nopre:'the pregame price rule',risk:'the minutes-risk rule',pos:'positive value only',mk:'the stat',books:'the apps',games:'the games',q:'the player search'};
   for(const k in LB)if(R.only[k])tips.push('Loosening only '+LB[k]+' would show '+n(R.only[k])+'.');
-  return '<div class="card diag"><b>No props match your criteria.</b><span class="muted">The search worked: '+n(R.all.length)+' prices were checked and none fit.</span><ul class="muted">'+li.join('')+'</ul>'+tips.map(t=>'<span>'+esc(t)+'</span>').join('')+'</div>';
+  return '<div class="card diag"><b>No props match your criteria.</b><span class="muted">The search worked: '+n(R.all.length)+' prices were checked and none fit.</span><ul class="muted">'+li.join('')+'</ul>'+tips.map(t=>'<span>'+esc(t)+'</span>').join('')+'<div class="acts"><button type="button" class="btn" data-all="1">Show everything instead</button></div></div>';
 }
 let lastSearch=null; // {ok, msg} from the most recent price load
 function renderBoard(){
@@ -580,6 +668,8 @@ function renderBoard(){
     list.innerHTML='<div class="card"><span class="muted">Set the odds you want and tap Refresh rankings. Results, or the reason there are none, show here.</span></div>';return}
   if(!rows.length){$('summary').textContent='0 results';
     list.innerHTML='<div class="card"><b>'+(lastSearch&&!lastSearch.ok?'The search did not finish.':'No props were found.')+'</b><span class="muted">'+esc(lastSearch?lastSearch.msg:'Paste your Odds API key and search again.')+'</span></div>';return}
+  const nm=evaluate(crit).out.length,na=evaluate(crit,true).out.length;$('tab-match').textContent='Matches my odds ('+nm+')';$('tab-all').textContent='Show everything ('+na+')';
+  $('tab-note').textContent=view==='all'?'Every prop at the games and apps you picked. Your odds and distance settings are ignored here.':'Only props that pass every setting: '+critText(crit)+'.';
   const R=visible(),v=R.out.slice(0,20),posN=v.filter(x=>x.e.roi>0).length;
   $('summary').textContent=v.length?(R.out.length>20?'Top 20 of '+R.out.length+' matches':R.out.length+' match'+(R.out.length===1?'':'es'))+' · '+posN+' with positive expected value':'0 matches';
   const open=new Set([...list.querySelectorAll('details[open]')].map(d=>d.closest('article').querySelector('[data-open]').dataset.open));
@@ -591,8 +681,8 @@ function critChanged(){
   const c=readCrit();$('s-read').textContent=critText(c);if(busy)return;
   if(c.preBad||c.liveBad)setBox('fail','Fix the odds, then tap Refresh rankings.');
   else if(!crit)setBox('','Not searched yet. Tap Refresh rankings.');
-  else if(critKey(c)!==critKey(crit))setBox('stale','Settings changed, not searched yet. Tap Refresh rankings.');
-  else setBox(doneState,doneText);
+  else if(critKey(c)!==critKey(crit)){setBox('stale','Settings changed, not searched yet. Tap Refresh rankings.');$('summary').textContent='Old results hidden. Tap Refresh rankings.'}
+  else{setBox(doneState,doneText);renderBoard()}
 }
 
 /* ---------- calculator ---------- */
@@ -603,8 +693,13 @@ function fillForm(r){for(const k of F)$('f-'+k).value=r[k]!=null&&r[k]!==''?r[k]
 function setEditing(id){editing=id;const on=!!id;
   $('calc-title').textContent=on?'Straight bet · saved prop':'Straight bet';$('btn-leg').hidden=!on;$('btn-save').textContent=on?'Save changes':'Add to rankings';
   $('btn-del').hidden=!on;$('btn-copy').hidden=!on;$('save-note').textContent=''}
+function withContext(f){ // keep the feed's minutes, game and foul context unless the game state was edited
+  const o=rows.find(x=>x.id===editing);if(!o)return f;const x={};for(const k of EXTRA)if(o[k]!=null)x[k]=o[k];
+  if(['period','clock','margin'].some(k=>String(f[k])!==String(o[k]||DEF[k])))delete x.mu;
+  return Object.assign(x,f);
+}
 function renderCalc(){
-  const r=readForm(),e=price(r),m=e.m,stake=Math.max(0,num(r.stake,0));
+  const r=withContext(readForm()),e=price(r),m=e.m,stake=Math.max(0,num(r.stake,0));
   const set=(id,t)=>$(id).textContent=t;
   set('r-p',pct(e.p));set('r-be',pct(e.be));set('r-fail',e.p==null?'—':pct(1-e.p));set('r-why',explain(r,e));
   {const ap=appPrices(r);set('r-apps',ap.length?ap.map(a=>BOOKS[a.b]+' '+am(a.d)+(a.best?' (best)':'')).join(' · '):'Save this prop at more apps to compare')}
@@ -630,7 +725,7 @@ function renderCalc(){
 }
 async function saveForm(asNew){
   const r=readForm(),old=rows.find(x=>x.id===editing);
-  if(old&&!asNew){for(const k of['source','url','foundAt','example'])if(old[k]!=null)r[k]=old[k]}
+  if(old&&!asNew)for(const k in old)if(!(k in r))r[k]=old[k];
   if(!r.player){$('save-note').textContent='Add a player name first.';return}
   if(!(num(r.line,0)>0)){$('save-note').textContent='Add the line (X+) first.';return}
   r.id=(!asNew&&editing)||('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));
@@ -644,8 +739,8 @@ const saveLegs=()=>{try{localStorage.setItem('pvl-parlay',JSON.stringify(legs))}
 const propLabel=(r,e)=>(r.player||'Unnamed')+' '+num(r.line)+'+ '+(MK[r.market]||'')+' · '+(BOOKS[r.book]||'Other')+(e.d?' '+am(e.d):'');
 function renderParlay(){
   const pick=$('p-pick'),keep=pick.value;
-  const opts=rows.filter(r=>MK[r.market]&&!legs.includes(r.id)).map(r=>({r,e:price(r)})).sort((a,b)=>(a.r.player||'').localeCompare(b.r.player||''));
-  pick.innerHTML=opts.length?opts.map(({r,e})=>'<option value="'+esc(r.id)+'">'+esc(propLabel(r,e))+'</option>').join(''):'<option value="">No more saved props</option>';
+  const opts=(crit?visible().out:rows.filter(r=>MK[r.market]).map(r=>({r,e:light(r)}))).filter(x=>!legs.includes(x.r.id)).slice(0,20); // same props, same order as the rankings
+  pick.innerHTML=opts.length?opts.map(({r,e})=>'<option value="'+esc(r.id)+'">'+esc(propLabel(r,e))+'</option>').join(''):'<option value="">Refresh rankings first</option>';
   if(keep&&opts.some(o=>o.r.id===keep))pick.value=keep;
   if(loaded){const n=legs.length;legs=legs.filter(id=>rows.some(r=>r.id===id));if(legs.length!==n)saveLegs()}
   const all=legs.map(id=>rows.find(r=>r.id===id)).filter(Boolean).map(r=>({r,e:price(r)}));
@@ -682,9 +777,9 @@ function renderParlay(){
     return '<div class="row leg"><span class="rk">'+(i+1)+'</span>'+
       '<span class="who"><b>'+esc(r.player||'Unnamed')+'</b><small>'+esc(num(r.line))+'+ '+esc(MK[r.market]||'')+(r.game?' · '+esc(r.game):'')+'</small></span>'+
       '<button type="button" class="btn" data-rm="'+esc(r.id)+'">Remove</button>'+
-      '<span class="meta"><span class="bkp"><i class="dot '+bk+'"></i>'+esc(BOOKS[bk])+'</span><span><b>'+(e.d?am(e.d):'No price')+'</b></span>'+
+      '<span class="meta"><span class="bkp"><i class="dot '+bk+'"></i>'+esc(BOOKS[bk])+'</span><span>'+(e.dPre&&e.dLive?am(e.dPre)+' pregame → ':'')+'<b>'+(e.d?am(e.d):'No price')+'</b></span>'+
       '<span>'+(ok?'Win <b>'+pct(e.p,0)+'</b> · fail <b>'+pct(1-e.p,0)+'</b>':'Needs season average and minutes')+'</span>'+tag+'</span>'+
-      (ok&&L.length>=2?'<span class="why">In '+pct(x.blame,0)+' of losing tickets · without it the parlay wins '+pct(x.without,0)+'</span>':'')+'</div>'}).join('')
+      (ok&&L.length>=2?'<span class="why">In '+pct(x.blame,0)+' of losing tickets · without it the parlay wins '+pct(x.without,0)+(factors(r,e).bad.length?'<br>Could ruin it: '+esc(factors(r,e).bad.join(', ')):'')+'</span>':'')+'</div>'}).join('')
     :'<div class="card"><span class="muted">No legs yet. Pick a saved prop above, or open a prop in Straight and tap Add to parlay.</span></div>';
 }
 function addLeg(id){if(!id||legs.includes(id))return;if(legs.length>=12){$('p-note').textContent='A parlay here can hold up to 12 legs.';return}legs.push(id);saveLegs();renderParlay()}
@@ -697,7 +792,9 @@ addEventListener('hashchange',show);
 for(const t of['input','change'])$('v-board').addEventListener(t,ev=>{if(ev.target.id==='q-sort')renderBoard();else critChanged()});
 for(const id of['q-pre','q-live','q-text'])$(id).addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.target.blur();run(()=>search(false))}});
 $('v-calculator').addEventListener('input',renderCalc);$('v-calculator').addEventListener('change',renderCalc);
-$('list').addEventListener('click',ev=>{const l=ev.target.closest('[data-leg]');if(l){addLeg(l.dataset.leg);l.disabled=true;l.textContent='In parlay';return}
+$('tab-match').addEventListener('click',()=>setTab('match'));$('tab-all').addEventListener('click',()=>setTab('all'));
+$('list').addEventListener('click',ev=>{if(ev.target.closest('[data-all]')){setTab('all');return}
+  const l=ev.target.closest('[data-leg]');if(l){addLeg(l.dataset.leg);l.disabled=true;l.textContent='In parlay';return}
   const b=ev.target.closest('[data-open]');if(!b)return;const r=rows.find(x=>x.id===b.dataset.open);if(!r)return;
   fillForm(r);setEditing(r.id);renderCalc();location.hash='calculator';scrollTo(0,0)});
 $('btn-new').addEventListener('click',()=>{fillForm(DEF);setEditing(null);renderCalc();location.hash='calculator';scrollTo(0,0)});
@@ -733,21 +830,71 @@ async function getJSON(url,label){
     throw new Error(label+': error '+res.status+(res.status===401?' · the key was not accepted':res.status===429?' · quota used up or too many requests':'')+(msg?' · '+msg:''))}
   return res.json();
 }
+function espnLine(o,homeAb,awayAb){ // details reads like "BOS -4.5"
+  const d=String(o.details||''),k=d.match(/^(\S+)\s+([+-]?[\d.]+)$/),t=num(o.overUnder,0);let s=null;
+  if(/^(even|pk|pick)/i.test(d))s=0;else if(k)s=k[1]===homeAb?+k[2]:k[1]===awayAb?-k[2]:null;
+  return{total:t>100?t:null,spread:s};
+}
+function keepLine(id,when,q){if(!q||(q.total==null&&q.spread==null))return;const L=saved.line[id]||(saved.line[id]={});if(when==='pre')L.pre=Object.assign({},L.pre,q.total!=null?{total:q.total}:{},q.spread!=null?{spread:q.spread}:{});else{L.live=q;L.liveAt=Date.now()}saved.at[id]=saved.at[id]||Date.now()}
+let linesAt=0;
+async function loadLines(k,list){ // one call covers every game: 2 requests
+  if(Date.now()-linesAt<(list.some(g=>g.state==='in')?60e3:10*60e3))return;
+  const a=await getJSON(NBA+'/odds?apiKey='+k+'&bookmakers=draftkings,fanduel&markets=spreads,totals&oddsFormat=american','Game totals and spreads');linesAt=Date.now();
+  for(const g of games){const ev=(a||[]).find(e=>nick(e.home_team)===nick(g.home.name)&&nick(e.away_team)===nick(g.away.name));if(!ev)continue;
+    const q={total:null,spread:null};
+    for(const b of ev.bookmakers||[])for(const m of b.markets||[]){if(m.key==='totals'&&q.total==null){const o=(m.outcomes||[]).find(o=>o.name==='Over');if(o)q.total=num(o.point,NaN)||null}
+      if(m.key==='spreads'&&q.spread==null){const o=(m.outcomes||[]).find(o=>o.name===ev.home_team);if(o&&o.point!=null)q.spread=num(o.point)}}
+    if(g.state!=='post')keepLine(g.id,g.state==='pre'?'pre':'live',q)}
+}
+const ppgCache={};
+async function teamPpg(t){ // season points per game
+  if(!t.id)return;const c=ppgCache[t.id];if(c){t.ppg=c;return}
+  try{const j=await getJSON(ESPN+'/teams/'+t.id,'ESPN team'),it=((j.team&&j.team.record&&j.team.record.items)||[]),s=((it.find(x=>x.type==='total')||it[0]||{}).stats||[]).find(x=>x.name==='avgPointsFor');if(s&&s.value>50)t.ppg=ppgCache[t.id]=+s.value}catch(e){}
+}
+const clampN=(x,a,b)=>Math.max(a,Math.min(b,x));
+/* puts game total, spread, court status, fouls and minutes risk onto each prop */
+function enrich(g,mine,box){
+  const L=saved.line[g.id]||{},gc=gameClock(g),per=+gc.period,rem=g.state==='pre'?48:g.state==='post'?0:per>4?0:(4-per)*12+clockMin(gc.clock),el=48-rem,hp=g.home.ppg,ap=g.away.ppg;
+  const implied=q=>q&&q.total!=null?{h:q.total/2-(q.spread||0)/2,a:q.total/2+(q.spread||0)/2}:null,pre=implied(L.pre),fresh=L.live&&Date.now()-L.liveAt<15*60e3?L.live:null,lv=implied(fresh);
+  const fPre={h:pre&&hp?pre.h/hp:1,a:pre&&ap?pre.a/ap:1},fNow={h:fPre.h,a:fPre.a};
+  if(g.state==='in'&&rem>0&&hp&&ap){const w=Math.min(1,rem/16);
+    if(lv){fNow.h=1+w*(clampN((lv.h-g.home.score)/(hp*rem/48),.6,1.5)-1);fNow.a=1+w*(clampN((lv.a-g.away.score)/(ap*rem/48),.6,1.5)-1)}
+    else if(el>=6){const pc=clampN((g.home.score+g.away.score)/((hp+ap)*el/48),.7,1.4);for(const s of['h','a'])fNow[s]=Math.pow(fPre[s],.7)*Math.pow(pc,.3)}}
+  const ps=Object.values(box),sum=(f,k)=>ps.filter(f).reduce((s,p)=>s+(p[k]||0),0),shrink=(obs,norm)=>(obs+norm*24/48)/(norm*(el+24)/48); // league norms: 94 misses a game, 42 makes a team
+  const miss=g.state==='in'&&el>=6?shrink(sum(()=>1,'fga')-sum(()=>1,'fgm'),94):null,envOf=(mk,f,both,mp,kp)=>clampN(mk==='pts'?Math.pow(f,.8):mk==='tpm'?Math.pow(f,.7):mk==='ast'?Math.pow(f,.7)*Math.pow(kp||1,.3):Math.pow(both,.3)*Math.pow(mp||1,.5),.8,1.25);
+  const diff=g.home.score-g.away.score,preS=L.pre&&L.pre.spread!=null?-L.pre.spread:0,mu=g.state==='pre'?preS:fresh&&fresh.spread!=null?-fresh.spread:diff+preS*rem/48;
+  const T=tracker[g.id];
+  for(const r of mine){
+    const P=players[pkey(r)],s=P&&P.s,tp=T&&T.players.find(p=>norm(p.name)===norm(r.player)),side=r.team===g.home.abbr?'h':r.team===g.away.abbr?'a':null,f=side?fNow[side]:(fNow.h+fNow.a)/2,f0=side?fPre[side]:(fPre.h+fPre.a)/2;
+    const make=side&&g.state==='in'&&el>=6?shrink(sum(p=>p.team===r.team,'fgm'),42):null;
+    r.env=+envOf(r.market,f,(fNow.h+fNow.a)/2,miss,make).toFixed(3);r.envPre=+envOf(r.market,f0,(fPre.h+fPre.a)/2,1,1).toFixed(3);r.mu=+mu.toFixed(1);r.muPre=+preS.toFixed(1);r.missPace=miss;r.makePace=make;
+    r.court=g.state==='in'&&tp?(tp.court==='unk'?'':tp.court):'';
+    if(s){r.pfAvg=s.pf;r.recMin=s.recMin}
+    const inj=T&&T.inj[norm(r.player)],hit=news.find(a=>a.t.includes(norm(r.player)));let lim='',why='';
+    if(hit){lim='high';why='reported minutes limit'}
+    else if(inj&&!/^(out|active|probable)/i.test(inj)){lim='med';why=inj}
+    else if(s&&s.gap>=12){lim='med';why='recently back after '+s.gap+' days off'}
+    else if(s&&s.recMin>0&&s.recMin<.8*s.min){lim='med';why='minutes down lately ('+s.recMin+' vs '+s.min+')'}
+    else if(g.state==='in'&&s&&el>=15&&num(r.fouls)<per+1&&num(r.played)<.62*s.min*el/48){lim='med';why='only '+num(r.played)+' min so far, about '+Math.round(s.min*el/48)+' is usual by now'}
+    r.limit=lim;r.limitWhy=why;
+  }
+}
 function parseSchedule(j){
   return(j.events||[]).map(ev=>{const c=(ev.competitions||[])[0]||{},cs=c.competitors||[],h=cs.find(x=>x.homeAway==='home')||{},a=cs.find(x=>x.homeAway==='away')||{},st=ev.status||{},ty=st.type||{};
-    const side=x=>({id:x.team&&x.team.id,abbr:x.team&&x.team.abbreviation,name:x.team&&x.team.displayName,score:num(x.score)});
+    const side=x=>({id:x.team&&x.team.id,abbr:x.team&&x.team.abbreviation,name:x.team&&x.team.displayName,score:num(x.score)}),od=(c.odds||[])[0];
+    if(od&&(ty.state||'pre')==='pre')keepLine(String(ev.id),'pre',espnLine(od,side(h).abbr,side(a).abbr));
     return{id:String(ev.id),label:ev.shortName||((a.team||{}).abbreviation+' @ '+(h.team||{}).abbreviation),state:ty.state||'pre',period:st.period||0,clock:st.displayClock||'',detail:ty.shortDetail||'',home:side(h),away:side(a)}});
 }
 async function loadGames(){
   const d=($('k-date').value||'').replace(/-/g,'');
-  games=parseSchedule(await getJSON(ESPN+'/scoreboard'+(d?'?dates='+d:''),'ESPN schedule'));return games;
+  games=parseSchedule(await getJSON(ESPN+'/scoreboard'+(d?'?dates='+d:''),'ESPN schedule'));for(const g of games)g.day=$('k-date').value;return games;
 }
 function parseBox(j){
   const map={};
   for(const t of(j.boxscore&&j.boxscore.players)||[])for(const s of t.statistics||[]){
     const L=(s.labels||s.names||[]).map(x=>String(x).toUpperCase());
     for(const a of s.athletes||[]){if(!a.athlete)continue;const st=a.stats||[],v=k=>{const i=L.indexOf(k);return i>=0?st[i]:null};
-      map[norm(a.athlete.displayName)]={name:String(a.athlete.displayName),starter:!!a.starter,ejected:!!a.ejected,id:String(a.athlete.id),team:t.team&&t.team.abbreviation,has:st.length>0,played:num(v('MIN')),pts:num(v('PTS')),reb:num(v('REB')),ast:num(v('AST')),tpm:made(v('3PT')),fga:att(v('FG')),tpa:att(v('3PT')),fta:att(v('FT')),stl:num(v('STL')),blk:num(v('BLK')),pf:num(v('PF')),out:!!a.didNotPlay||!!a.ejected}}
+      map[norm(a.athlete.displayName)]={name:String(a.athlete.displayName),starter:!!a.starter,ejected:!!a.ejected,id:String(a.athlete.id),team:t.team&&t.team.abbreviation,has:st.length>0,played:num(v('MIN')),pts:num(v('PTS')),reb:num(v('REB')),ast:num(v('AST')),tpm:made(v('3PT')),fga:att(v('FG')),fgm:made(v('FG')),tpa:att(v('3PT')),fta:att(v('FT')),stl:num(v('STL')),blk:num(v('BLK')),pf:num(v('PF')),out:!!a.didNotPlay||!!a.ejected}}
   }
   return map;
 }
@@ -764,15 +911,17 @@ function parseGamelog(j){ // past games: averages, game-to-game swing, last-5 fo
   const types=j.seasonTypes||[],reg=types.filter(t=>/regular/i.test(t.displayName||'')),out=[];
   for(const t of reg.length?reg:types)for(const c of t.categories||[])for(const ev of c.events||[]){const st=ev.stats||[];if(!st.length)continue;
     const v=k=>{const i=L.indexOf(k);return i>=0?st[i]:null},d=j.events&&j.events[ev.eventId]&&j.events[ev.eventId].gameDate;
-    const g={d:d?Date.parse(d)||0:0,min:num(v('MIN')),pts:num(v('PTS')),reb:num(v('REB')),ast:num(v('AST')),tpm:made(v('3PT')),fga:att(v('FG')),tpa:att(v('3PT')),fta:att(v('FT'))};if(g.min>0)out.push(g)}
+    const g={d:d?Date.parse(d)||0:0,min:num(v('MIN')),pts:num(v('PTS')),reb:num(v('REB')),ast:num(v('AST')),tpm:made(v('3PT')),fga:att(v('FG')),tpa:att(v('3PT')),fta:att(v('FT')),pf:num(v('PF'))};if(g.min>0)out.push(g)}
   if(out.length<3)return null;out.sort((a,b)=>b.d-a.d);
   const mean=(a,k)=>a.reduce((s,x)=>s+x[k],0)/a.length,sdv=k=>{const m=mean(out,k);return Math.sqrt(out.reduce((s,x)=>s+(x[k]-m)**2,0)/(out.length-1))};
   const r1=x=>+x.toFixed(1),o={n:out.length,min:r1(mean(out,'min')),fga:r1(mean(out,'fga')),tpa:r1(mean(out,'tpa')),fta:r1(mean(out,'fta')),avg:{},sd:{},recent:{},games:{}};
   for(const k of['pts','reb','ast','tpm']){o.avg[k]=r1(mean(out,k));o.sd[k]=r1(sdv(k));o.recent[k]=r1(mean(out.slice(0,5),k));o.games[k]=out.map(x=>x[k])}
+  o.pf=r1(mean(out,'pf'));o.recMin=r1(mean(out.slice(0,5),'min'));o.gap=0;
+  for(let i=0;i<2&&i+1<out.length;i++)if(out[i].d&&out[i+1].d)o.gap=Math.max(o.gap,Math.round((out[i].d-out[i+1].d)/864e5));
   return o;
 }
 async function season(id){
-  const c=seasonCache[id];if(c&&c.v===3&&Date.now()-c.t<20*3600e3)return c.s;
+  const c=seasonCache[id];if(c&&c.v===4&&Date.now()-c.t<20*3600e3)return c.s;
   let s=null,log=null;
   for(const base of ESPN_STATS){
     if(!log)try{log=parseGamelog(await getJSON(base+'/athletes/'+id+'/gamelog','ESPN game log'))}catch(e){}
@@ -781,8 +930,8 @@ async function season(id){
   }
   if(!s&&log)s=Object.assign({min:log.min},log.avg);
   if(!s)return null;
-  if(log){s.tpm=log.avg.tpm;s.fta=log.fta;s.avg=log.avg;s.games=log.games;s.sd=log.sd;s.recent=log.recent;s.fga=log.fga;s.tpa=log.tpa;s.n=log.n}
-  seasonCache[id]={t:Date.now(),v:3,s};try{localStorage.setItem('pvl-season',JSON.stringify(seasonCache))}catch(e){}
+  if(log){s.tpm=log.avg.tpm;s.fta=log.fta;s.pf=log.pf;s.recMin=log.recMin;s.gap=log.gap;s.avg=log.avg;s.games=log.games;s.sd=log.sd;s.recent=log.recent;s.fga=log.fga;s.tpa=log.tpa;s.n=log.n}
+  seasonCache[id]={t:Date.now(),v:4,s};try{localStorage.setItem('pvl-season',JSON.stringify(seasonCache))}catch(e){}
   return s;
 }
 async function rosterIds(g){
@@ -797,12 +946,39 @@ function gameClock(g){
   let c=String(g.clock||'0:00');if(!c.includes(':'))c='0:'+String(Math.floor(num(c))).padStart(2,'0');
   return{period:String(g.period>4?5:Math.max(1,g.period)),clock:c};
 }
+/* Published pregame prices, used only where the feed gave none. Each keeps its app and source. */
+const WEB={'2026-12-29':[
+['Damian Lillard','pts',12,'-353','dk','Cleatz'],['Julius Randle','reb',5,'-479','dk','Cleatz'],['Egor Demin','pts',6,'-442','dk','Cleatz'],['Tari Eason','pts',6,'-464','dk','Cleatz'],['Tre Jones','pts',8,'-397','dk','Cleatz'],
+['Tyrese Maxey','pts',25,'-109','dk','Covers'],['Tyrese Maxey','pts',25,'+100','fd','Covers'],['Darius Acuff Jr.','pts',24,'-108','dk','Covers'],['Darius Acuff Jr.','pts',24,'-108','fd','Covers'],
+['Domantas Sabonis','reb',12,'-128','fd','Covers'],['Domantas Sabonis','reb',13,'+102','dk','Covers'],['Alperen Sengun','ast',7,'-128','fd','FanDuel Research'],['Trey Murphy III','pts',16,'-107','dk','Elite Sports NY']]};
+let webMine={};try{webMine=JSON.parse(localStorage.getItem('pvl-web')||'{}')}catch(e){}
+function applyWeb(g,mine){
+  const list=(WEB[g.day]||[]).concat(webMine[g.day]||[]);if(!list.length)return 0;let n=0;
+  for(const r of mine){if(r.pre&&!r.preSrc)continue;
+    const hit=list.filter(w=>w[1]===r.market&&w[2]===num(r.line)&&norm(w[0])===norm(r.player)),w=hit.find(x=>x[4]===r.book)||hit[0];
+    if(w){r.pre=w[3];r.preSrc=BOOKS[w[4]]+', from '+w[5];n++}}
+  return n;
+}
+function parseWeb(text){
+  const out=[],bad=[];
+  for(const raw of text.split(/\n+/)){const s=raw.trim();if(!s)continue;const f=s.split(/\s*[,|\t]\s*/),st=(f[1]||'').toLowerCase(),mk=/^p(oin)?ts?|^points?/.test(st)?'pts':/^reb/.test(st)?'reb':/^ast|^assist/.test(st)?'ast':/three|3/.test(st)?'tpm':null;
+    const ln=num(f[2],0),line=ln%1?Math.ceil(ln):ln,od=f[3]||'',bk=/fan/i.test(f[4]||'')?'fd':/draft/i.test(f[4]||'')?'dk':/kal/i.test(f[4]||'')?'ka':/robin/i.test(f[4]||'')?'rh':'ot';
+    if(f[0]&&mk&&line>0&&parseOdds(od))out.push([f[0].slice(0,60),mk,line,od.slice(0,8),bk,'your list']);else bad.push(s)}
+  return{out,bad};
+}
+$('btn-web').addEventListener('click',()=>{const q=parseWeb($('w-text').value),day=$('k-date').value;if(!q.out.length){$('w-note').textContent='No prices could be read. Follow the example in the box.';return}
+  webMine[day]=(webMine[day]||[]).concat(q.out);for(const d in webMine)if(Date.now()-Date.parse(d)>5*864e5)delete webMine[d];
+  try{localStorage.setItem('pvl-web',JSON.stringify(webMine))}catch(e){}
+  $('w-text').value=q.bad.join('\n');$('w-note').textContent='Saved '+q.out.length+' price'+(q.out.length===1?'':'s')+' for '+day+'. Tap Refresh rankings to use them.'+(q.bad.length?' The lines left in the box could not be read.':'')});
+let webUsed=0;
 async function refreshStats(list){
+  webUsed=0;
   let missing=0;
   for(const g of list){
-    const mine=rows.filter(r=>r.gameId===g.id);for(const r of mine)if(r.source==='api')r.status='ok';
+    const mine=rows.filter(r=>r.gameId===g.id);if(g.state==='in')webUsed+=applyWeb(g,mine);for(const r of mine)if(r.source==='api')r.status='ok';
     let j=null;try{j=await getJSON(ESPN+'/summary?event='+g.id,'ESPN box score')}catch(e){}
     let box=j?parseBox(j):{};tracker[g.id]=j?buildTracker(g,j,box):null;
+    if(j&&j.pickcenter&&j.pickcenter[0]&&!(saved.line[g.id]&&saved.line[g.id].pre))keepLine(g.id,'pre',espnLine(j.pickcenter[0],g.home.abbr,g.away.abbr));
     if(!mine.length)continue;
     if(!Object.keys(box).length)box=await rosterIds(g);
     const inj=(tracker[g.id]&&tracker[g.id].inj)||{};
@@ -819,16 +995,17 @@ async function refreshStats(list){
     const ids=[...new Set(mine.map(r=>r.espnId).filter(Boolean))];
     for(let i=0;i<ids.length;i+=6)await Promise.all(ids.slice(i,i+6).map(async id=>{const s=await season(id);if(!s)return;
       const who=mine.find(r=>r.espnId===id),bp=box[norm(who.player)];
-      if(s.sd)players[pkey(who)]={at:Date.now(),s:{n:s.n,min:s.min,fga:s.fga,tpa:s.tpa,fta:s.fta,avg:s.avg,sd:s.sd,recent:s.recent,games:s.games},t:g.state!=='pre'&&bp&&bp.has?{min:bp.played,pts:bp.pts,reb:bp.reb,ast:bp.ast,tpm:bp.tpm,fga:bp.fga,tpa:bp.tpa,fta:bp.fta}:null};
+      if(s.sd)players[pkey(who)]={at:Date.now(),s:{n:s.n,min:s.min,fga:s.fga,tpa:s.tpa,fta:s.fta,pf:s.pf,recMin:s.recMin,gap:s.gap,avg:s.avg,sd:s.sd,recent:s.recent,games:s.games},t:g.state!=='pre'&&bp&&bp.has?{min:bp.played,pts:bp.pts,reb:bp.reb,ast:bp.ast,tpm:bp.tpm,fga:bp.fga,tpa:bp.tpa,fta:bp.fta}:null};
       for(const r of mine)if(r.espnId===id&&MK[r.market]){r.avg=String(s[r.market]);r.min=String(s.min);
         if(s.sd){r.sd=String(s.sd[r.market]);r.recent=String(s.recent[r.market])}
         const p=box[norm(r.player)],base=r.market==='pts'?s.fga:r.market==='tpm'?s.tpa:0,now=p?(r.market==='pts'?p.fga:p.tpa):0;
         r.vol=g.state==='in'&&p&&p.played>=6&&base>0&&s.min>0?String(Math.round(Math.max(50,Math.min(160,(now/p.played)/(base/s.min)*100)))):'100'}}));
+    await Promise.all([teamPpg(g.home),teamPpg(g.away)]);enrich(g,mine,box);
     missing+=mine.filter(r=>!(num(r.avg,-1)>=0&&num(r.min,0)>0)).length;
   }
   for(const k in players)if(Date.now()-players[k].at>36*3600e3)delete players[k];
   try{localStorage.setItem('pvl-players',JSON.stringify(players))}catch(e){}
-  saveLocal();renderBoard();renderTracker();return missing;
+  savePregame();saveLocal();renderBoard();renderTracker();return missing;
 }
 /* ---------- tracker bot ---------- */
 const tracker={};let news=[],newsAt=0;
@@ -880,15 +1057,15 @@ async function run(fn){if(busy)return;busy=true;for(const b of['btn-test','btn-s
 function theKey(){const k=$('k-key').value.trim();if(!k)throw new Error('Paste your Odds API key first.');
   try{if($('k-rem').checked)localStorage.setItem('pvl-key',k);else localStorage.removeItem('pvl-key')}catch(e){}return encodeURIComponent(k)}
 async function testKey(){const k=theKey();status('Testing the key…');await getJSON(ODDS+'?apiKey='+k,'Odds API');status('The key works.'+(quota!=null?' Requests remaining: '+quota+'.':''))}
-const priced={}; // game|app|stat -> when its prices were last loaded
+const histTried={},priced={}; // game|app|stat -> when its prices were last loaded
 function addPrices(o,g,field){
   let n=0;const idx=new Map(rows.map((r,i)=>[r.id,i]));
   for(const bm of o.bookmakers||[]){const bk=OBK[bm.key];if(!bk)continue;
     for(const m of bm.markets||[]){const market=OMK[String(m.key).replace('_alternate','')];if(!market)continue;
       for(const oc of m.outcomes||[]){if(oc.name!=='Over'||oc.point==null||!oc.description)continue;
         const line=String(Math.floor(num(oc.point))+1),val=(oc.price>0?'+':'')+oc.price,id='a'+hash([g.id,norm(oc.description),market,line,bk].join('|')),i=idx.get(id);
-        if(field==='hist'){if(i!=null&&!rows[i].pre){rows[i].pre=val;n++}continue}
-        const row=Object.assign({},DEF,i!=null?rows[i]:{},{id,player:String(oc.description),game:g.label,gameId:g.id,market,line,book:bk,source:'api',foundAt:Date.now()});row[field]=val;
+        if(field==='hist'){if(i!=null&&(!rows[i].pre||rows[i].preSrc)){rows[i].pre=val;rows[i].preSrc='';(saved.pre[g.id]||(saved.pre[g.id]={}))[id]=val;n++}continue}
+        const row=Object.assign({},DEF,i!=null?rows[i]:{},{id,player:String(oc.description),game:g.label,gameId:g.id,market,line,book:bk,source:'api',foundAt:Date.now()});row[field]=val;if(field==='pre')row.preSrc='';const sp=saved.pre[g.id]||(saved.pre[g.id]={});if(field==='pre'){sp[id]=val;saved.at[g.id]=Date.now()}else if(!row.pre&&sp[id])row.pre=sp[id];
         if(i!=null)rows[i]=row;else{idx.set(id,rows.length);rows.push(row)}n++}}}
   return n;
 }
@@ -910,10 +1087,10 @@ async function loadPrices(k,targets,books,mks,force){
     const n=addPrices(o,g,field);out.n+=n;if(!n)out.empty.push(g.label);
     rows=rows.filter(r=>r.gameId!==g.id||r.source!=='api'||r.pre||r.live);
     for(const b of books)for(const m of mks)priced[keyOf(g,b,m)]=Date.now();
-    if(g.state==='in'&&$('k-hist').checked&&!out.histErr&&rows.some(r=>r.gameId===g.id&&!r.pre)){
-      status('Recovering pregame prices for '+g.label+'…');
+    if(g.state==='in'&&$('k-hist').checked&&!histTried[g.id]&&!out.histErr&&rows.some(r=>r.gameId===g.id&&(!r.pre||r.preSrc))){
+      histTried[g.id]=1;status('Recovering pregame prices for '+g.label+'…');
       try{const t=new Date(Date.parse(ev.commence_time)-10*60e3).toISOString().slice(0,19)+'Z',x=await getJSON(url('https://api.the-odds-api.com/v4/historical/sports/basketball_nba/events/'+ev.id+'/odds','&date='+t),'Pregame prices');out.hist+=addPrices(x.data||{},g,'hist')}
-      catch(e){out.histErr=e.message}
+      catch(e){out.histErr=/error 40[13]/.test(e.message)?'That needs a paid Odds API plan. On a free plan, refresh once before tip-off so the pregame prices are saved.':e.message}
     }
   }
   return out;
@@ -921,22 +1098,23 @@ async function loadPrices(k,targets,books,mks,force){
 /* ---------- sample game: invented players and prices, for trying the page without a key ---------- */
 const AUTO_DEMO=false;let demo=false;
 function startDemo(){
-  demo=true;games=[{id:'demo',label:'AAA @ BBB (sample)',state:'in',period:3,clock:'6:00',detail:'6:00 - 3rd',home:{abbr:'BBB',name:'Sample Home',score:78},away:{abbr:'AAA',name:'Sample Away',score:72}}];gameSel.clear();
+  demo=true;games=[{id:'demo',label:'AAA @ BBB (sample)',state:'in',period:3,clock:'6:00',detail:'6:00 - 3rd',home:{abbr:'BBB',name:'Sample Home',score:78,ppg:113.4},away:{abbr:'AAA',name:'Sample Away',score:72,ppg:114.2}}];saved.line.demo={pre:{total:229.5,spread:-3.5},live:{total:225.5,spread:-7.5},liveAt:Date.now()};gameSel.clear();
   const mean=a=>a.reduce((s,x)=>s+x,0)/a.length,r1=x=>+x.toFixed(1),sdv=a=>Math.sqrt(a.reduce((s,x)=>s+(x-mean(a))**2,0)/(a.length-1));
   const people=[
-    {n:'Sample Guard',team:'AAA',min:35,fga:18.4,tpa:7.6,fta:5.8,g:{pts:[31,24,19,28,33,22,26,17,29,25],reb:[4,3,5,6,4,3,5,4,2,5],ast:[7,9,5,8,6,10,7,6,8,7],tpm:[4,2,1,3,5,2,3,1,4,3]},t:{min:23,pts:11,reb:3,ast:3,tpm:2,fga:13,tpa:6,fta:3},pf:2,court:'on',
+    {n:'Sample Guard',team:'AAA',min:35,fga:18.4,tpa:7.6,fta:5.8,g:{pts:[31,24,19,28,33,22,26,17,29,25],reb:[4,3,5,6,4,3,5,4,2,5],ast:[7,9,5,8,6,10,7,6,8,7],tpm:[4,2,1,3,5,2,3,1,4,3]},t:{min:23,pts:11,reb:3,ast:3,tpm:2,fga:13,fgm:4,tpa:6,fta:3},pf:2,court:'on',
      lines:[['pts',20,-420,'fd',150],['pts',20,-390,'dk',165],['pts',20,-400,'ka',158],['pts',25,-115,'fd',320],['ast',6,-310,'fd',155],['ast',6,-290,'dk',150],['tpm',3,-130,'dk',210]]},
-    {n:'Sample Center',team:'BBB',min:32,fga:11.2,tpa:.8,fta:4.4,g:{pts:[14,18,16,21,12,17,15,19,13,16],reb:[12,14,9,11,13,10,15,12,8,13],ast:[2,3,1,2,4,2,3,2,1,3],tpm:[0,1,0,0,0,1,0,0,0,0]},t:{min:20,pts:9,reb:6,ast:1,tpm:0,fga:7,tpa:0,fta:2},pf:4,court:'off',
+    {n:'Sample Center',team:'BBB',pfa:3.6,min:32,fga:11.2,tpa:.8,fta:4.4,g:{pts:[14,18,16,21,12,17,15,19,13,16],reb:[12,14,9,11,13,10,15,12,8,13],ast:[2,3,1,2,4,2,3,2,1,3],tpm:[0,1,0,0,0,1,0,0,0,0]},t:{min:20,pts:9,reb:6,ast:1,tpm:0,fga:7,tpa:0,fta:2},pf:4,court:'off',
      lines:[['reb',10,-340,'fd',160],['reb',10,-325,'dk',150],['pts',15,-140,'fd',175]]},
     {n:'Sample Wing',team:'BBB',min:33,fga:13.9,tpa:7.1,fta:2.1,g:{pts:[22,15,12,18,24,11,16,14,19,13],reb:[6,5,7,4,6,8,5,6,5,7],ast:[3,2,4,3,2,3,5,2,3,2],tpm:[5,2,1,3,5,1,2,2,4,2]},t:{min:22,pts:13,reb:3,ast:2,tpm:2,fga:11,tpa:6,fta:1},pf:1,court:'on',
      lines:[['pts',15,-330,'dk',-190],['tpm',3,-105,'fd',155],['tpm',3,-110,'ka',163],['reb',6,-125,'fd',185]]}];
   rows=rows.filter(r=>r.gameId!=='demo');
-  for(const q of people){const s={n:10,min:q.min,fga:q.fga,tpa:q.tpa,fta:q.fta,avg:{},sd:{},recent:{},games:q.g};
+  for(const q of people){const s={n:10,min:q.min,fga:q.fga,tpa:q.tpa,fta:q.fta,pf:q.pfa||2.4,recMin:q.min-.6,gap:0,avg:{},sd:{},recent:{},games:q.g};
     for(const k of Object.keys(MK)){s.avg[k]=r1(mean(q.g[k]));s.sd[k]=r1(sdv(q.g[k]));s.recent[k]=r1(mean(q.g[k].slice(0,5)))}
     players['demo|'+norm(q.n)]={at:Date.now(),s,t:q.t};
     q.lines.forEach(([m,line,pre,book,live],i)=>{const base=m==='pts'?q.fga:m==='tpm'?q.tpa:0,now=m==='pts'?q.t.fga:q.t.tpa,sg=x=>(x>0?'+':'')+x;
-      rows.push(Object.assign({},DEF,{id:'demo'+norm(q.n).replace(' ','')+i,example:true,player:q.n,game:games[0].label,gameId:'demo',market:m,line:String(line),book,pre:sg(pre),live:sg(live),avg:String(s.avg[m]),sd:String(s.sd[m]),recent:String(s.recent[m]),min:String(q.min),period:'3',clock:'6:00',margin:'6',cur:String(q.t[m]),played:String(q.t.min),fouls:String(q.pf),vol:base?String(Math.round(now/q.t.min/(base/q.min)*100)):'100'}))})}
+      rows.push(Object.assign({},DEF,{id:'demo'+norm(q.n).replace(' ','')+i,example:true,player:q.n,game:games[0].label,gameId:'demo',team:q.team,market:m,line:String(line),book,pre:sg(pre),live:sg(live),avg:String(s.avg[m]),sd:String(s.sd[m]),recent:String(s.recent[m]),min:String(q.min),period:'3',clock:'6:00',margin:'6',cur:String(q.t[m]),played:String(q.t.min),fouls:String(q.pf),vol:base?String(Math.round(now/q.t.min/(base/q.min)*100)):'100'}))})}
   tracker.demo={inj:{},injList:[],players:people.map(q=>({name:q.n,team:q.team,has:true,played:q.t.min,pf:q.pf,court:q.court,out:false,ejected:false}))};
+  enrich(games[0],rows.filter(r=>r.gameId==='demo'),{});
 }
 function showDemo(scroll){startDemo();$('q-pre').value='-300';$('q-live').value='+150';crit=readCrit();$('s-read').textContent=critText(crit);lastSearch=null;$('k-status').textContent=('Showing a sample game with invented players and prices. Paste your key and tap Refresh rankings for real ones.');renderBoard();finish('done','Sample game with invented players and prices.');renderTracker();if(scroll)$('summary').scrollIntoView({block:'start',behavior:'smooth'})}
 $('btn-demo').addEventListener('click',()=>showDemo(true));
@@ -963,7 +1141,8 @@ async function search(force){
     if(!targets.length)throw new Error(c.games.length?'The games you picked are over.':'Every game on that date is over. Change the game date to see the next slate.');
     if(!books.length)throw new Error('Switch on FanDuel, DraftKings or Kalshi. The odds feed does not cover the other apps.');
     const L=await loadPrices(theKey(),targets,books,mks,force);
-    saveLocal();status('Loading player stats and game logs…');await loadNews();
+    status('Loading game totals and spreads…');let lineErr='';try{await loadLines(theKey(),targets)}catch(e){if(/Stopped/.test(e.message))throw e;lineErr=e.message}
+    if(!savePregame())L.errors.push('This browser is out of storage, so pregame prices were not saved. Remove all props and refresh.');saveLocal();status('Loading player stats and game logs…');await loadNews();
     const missing=await refreshStats(targets);
     const msg=[];
     if(L.skipped===targets.length)msg.push('Prices were already up to date.');
@@ -971,7 +1150,7 @@ async function search(force){
     if(L.empty.length)msg.push('No prop prices are posted right now for '+L.empty.join(', ')+' at the apps you picked.');
     if(L.errors.length)msg.push(L.errors[0]);
     if(L.hist)msg.push('Recovered '+L.hist+' pregame prices.');if(L.histErr)msg.push('Pregame prices could not be recovered. '+L.histErr);
-    if(missing)msg.push(missing+' props have no season average.');
+    if(webUsed)msg.push('Used published pregame prices for '+webUsed+' props.');if(lineErr)msg.push('Totals and spreads did not load. '+lineErr);if(missing)msg.push(missing+' props have no season average.');
     lastSearch={ok:!L.errors.length,msg:msg.join(' ')};renderBoard();finish(L.errors.length?'fail':'done',msg.join(' '));
   }catch(e){const stop=/Stopped/.test(e.message);lastSearch={ok:false,msg:stop?'You stopped the search.':e.message||'Something went wrong.'};renderBoard();finish('fail',stop?'Stopped. The search did not finish.':'Search failed: '+lastSearch.msg)}
   $('summary').scrollIntoView({block:'start',behavior:'smooth'});
