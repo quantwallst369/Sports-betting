@@ -88,7 +88,11 @@ nav a.on{background:var(--ink);color:var(--bg)}
 .card2 .btn{padding:8px 12px;font-size:14px}.card2 .meta,.card2 .apps{display:flex}
 .diag ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px}
 input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--bg);font-size:16px}
-#g-src{display:flex;flex-direction:column;gap:2px;font-size:13px}#g-src a{color:var(--accent);overflow-wrap:anywhere}
+#btn-search{flex:1;padding:14px;font-size:17px}.btn.sm{padding:8px 11px;font-size:13px}.btn:disabled{opacity:.55;cursor:default}
+#s-box{border:1px solid var(--line);border-left:5px solid var(--mute);border-radius:8px;background:var(--bg);padding:11px 12px;font-size:14px}#s-status{font-weight:600}#s-read{color:var(--mute)}
+#s-box.busy,#s-box.stale{border-left-color:var(--accent)}#s-box.done{border-left-color:var(--good)}#s-box.fail{border-left-color:var(--bad)}
+#s-box.busy #s-status::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;border:2px solid var(--accent);border-right-color:transparent;border-radius:50%;vertical-align:-1px;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#list.old{opacity:.45}#g-src{display:flex;flex-direction:column;gap:2px;font-size:13px}#g-src a{color:var(--accent);overflow-wrap:anywhere}
 </style>
 <section id="v-board" style="display:flex;flex-direction:column;gap:14px">
   <div class="card">
@@ -104,8 +108,9 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
     <div class="acts">
       <button class="btn" id="btn-test" type="button">Test key</button>
       <button class="btn" id="btn-stats" type="button">Refresh live stats</button>
+      <button class="btn" id="btn-demo" type="button">Try a sample game</button>
     </div>
-    <div class="muted" id="k-status">Paste your key, set what you want below, then tap Search props.</div>
+    <div class="muted" id="k-status">Paste your key, set what you want below, then tap Refresh rankings.</div>
     <div class="muted" id="k-quota"></div>
   </div>
   <div class="card">
@@ -119,11 +124,6 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
       <label><input type="checkbox" class="bk" id="bk-rh" value="rh" checked><span><i class="dot rh"></i>Robinhood</span></label>
       <label><input type="checkbox" class="bk" id="bk-ot" value="ot" checked><span><i class="dot ot"></i>Other</span></label>
     </div>
-    <div class="flabel">Odds you want</div>
-    <div class="two">
-      <label>Pregame was at least this favored<input type="text" id="q-pre" inputmode="text" placeholder="e.g. -300 (blank = any)"></label>
-      <label>Current price is at least<input type="text" id="q-live" inputmode="text" placeholder="e.g. +150 (blank = any)"></label>
-    </div>
     <div class="two">
       <label>Player or game<input type="search" id="q-text" placeholder="Search"></label>
       <label>Stat<select id="q-market"><option value="">All stats</option><option value="pts">Points</option><option value="reb">Rebounds</option><option value="ast">Assists</option><option value="tpm">Made threes</option></select></label>
@@ -134,9 +134,16 @@ input[type=password]{width:100%;padding:9px 10px;border:1px solid var(--line);bo
     </div>
     <label>How far from the player's norm<select id="q-sd"><option value="2">Hide long shots (more than 2 standard deviations)</option><option value="1.5">Within 1.5 standard deviations</option><option value="1">Within 1 standard deviation</option><option value="0">Show everything</option></select></label>
     <label class="tog"><input type="checkbox" id="q-pos">Only props with positive expected value</label>
-    <div class="muted" id="s-read"></div>
-    <div class="acts"><button class="btn pri" id="btn-search" type="button" style="flex:1">Search props</button><button class="btn" id="btn-load" type="button">Reload prices</button></div>
-    <div class="muted" id="s-status" role="status"></div>
+    <div class="flabel">Odds to rank</div>
+    <div class="two" style="align-items:end">
+      <label>Pregame odds (this favorite or stronger)<input type="text" id="q-pre" inputmode="text" placeholder="Any"></label>
+      <label>Minimum current payout odds<input type="text" id="q-live" inputmode="text" placeholder="Any"></label>
+    </div>
+    <div class="muted">−110 pregame includes −110, −200 and −1000. +300 current includes +300, +400 and higher. Leave a box blank for any odds.</div>
+    <div id="s-box" role="status"><div id="s-read"></div><div id="s-status"></div></div>
+    <div class="acts"><button class="btn pri" id="btn-search" type="button">Refresh rankings</button><button class="btn" id="btn-stop" type="button" disabled>Stop</button></div>
+    <div class="acts"><button class="btn sm" id="btn-reset-odds" type="button">Reset to −300 / +150</button><button class="btn sm" id="btn-clear-pre" type="button">Clear pregame filter</button></div>
+    <label class="tog"><input type="checkbox" id="q-await" checked>Also show live props with no saved pregame price (current odds still apply)</label>
   </div>
   <div class="bar">
     <div class="muted" id="summary">Loading saved props…</div>
@@ -422,15 +429,15 @@ function shortWhy(r,m){
 let rows=[],editing=null,loaded=false,games=[];const gameSel=new Set();
 const LS='pvl-props';
 function loadLocal(){try{rows=JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){rows=[]}}
-function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(rows))}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(rows.filter(r=>r.gameId!=='demo')))}catch(e){}}
 async function putRow(r){const i=rows.findIndex(x=>x.id===r.id);if(i>=0)rows[i]=r;else rows.push(r);saveLocal();renderBoard()}
 async function delRow(id){rows=rows.filter(x=>x.id!==id);saveLocal();renderBoard()}
 function boot(){
   loaded=true;loadLocal();$('store-note').textContent='Props are saved in this browser.';
   const d=new Date();$('k-date').value=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   try{const k=localStorage.getItem('pvl-key');if(k){$('k-key').value=k;$('k-rem').checked=true}}catch(e){}
-  renderBoard();
-  loadGames().then(renderBoard).catch(e=>{$('k-status').textContent=e.message});
+  renderBoard();critChanged();
+  if(AUTO_DEMO)setTimeout(()=>showDemo(false),0);else loadGames().then(renderBoard).catch(e=>{$('k-status').textContent=e.message});
 }
 
 /* ---------- board ---------- */
@@ -450,17 +457,15 @@ function readOdds(id,sign){ // unsigned 300 means -300 in the pregame box and +3
 }
 function readCrit(){
   const pre=readOdds('q-pre','-'),live=readOdds('q-live','+');
-  return{books:[...document.querySelectorAll('.bk:checked')].map(e=>e.value),pre:pre.d,preBad:pre.bad,live:live.d,liveBad:live.bad,q:$('q-text').value.trim().toLowerCase(),mk:$('q-market').value,pos:$('q-pos').checked,sd:num($('q-sd').value,0),games:[...gameSel],scope:$('q-scope').value};
+  return{books:[...document.querySelectorAll('.bk:checked')].map(e=>e.value),pre:pre.d,preBad:pre.bad,live:live.d,liveBad:live.bad,q:$('q-text').value.trim().toLowerCase(),mk:$('q-market').value,pos:$('q-pos').checked,sd:num($('q-sd').value,0),games:[...gameSel],scope:$('q-scope').value,wait:$('q-await').checked};
 }
 const critKey=c=>JSON.stringify(c);
 function critText(c){
-  const t=[];
-  if(c.preBad)t.push('The pregame odds could not be read. Type them like −300.');
-  if(c.liveBad)t.push('The current price could not be read. Type it like +150.');
-  if(c.pre)t.push('Pregame '+am(c.pre)+' or a heavier favorite.');
-  if(c.live)t.push('Current price '+am(c.live)+' or longer.');
-  return t.join(' ');
+  if(c.preBad)return 'The pregame odds could not be read. Type them like −300.';
+  if(c.liveBad)return 'The current odds could not be read. Type them like +150.';
+  return 'Pregame: '+(c.pre?am(c.pre)+' or more favored':'any odds')+' · Current: '+(c.live?am(c.live)+' or higher payout':'any odds');
 }
+function setBox(state,text){$('s-box').className=state;$('s-status').textContent=text;$('list').classList.toggle('old',state==='stale'||state==='busy')}
 const gameOf=r=>games.find(g=>g.id===r.gameId);
 /* each rule returns true to keep the prop; label finishes "N were removed because ..." */
 const RULES=[
@@ -472,7 +477,7 @@ const RULES=[
   ['books','they are at apps you switched off',(x,c)=>c.books.includes(BOOKS[x.r.book]?x.r.book:'ot')],
   ['mk','they are a different stat',(x,c)=>!c.mk||x.r.market===c.mk],
   ['q','they do not match your player or game search',(x,c)=>!c.q||((x.r.player||'')+' '+(x.r.game||'')).toLowerCase().includes(c.q)],
-  ['nopre','no pregame price was saved for them',(x,c)=>!c.pre||!!x.e.dPre],
+  ['nopre','no pregame price was saved for them',(x,c)=>!c.pre||!!x.e.dPre||(c.wait&&x.g&&x.g.state==='in')],
   ['pre','the pregame odds were not favored enough',(x,c)=>!c.pre||!x.e.dPre||x.e.dPre<=c.pre+1e-9],
   ['live','the current price is shorter than you asked for',(x,c)=>!c.live||(x.e.d&&x.e.d>=c.live-1e-9)],
   ['sd','they are too far from the player\u2019s norm (long shots)',(x,c)=>!c.sd||!x.e.m||x.e.m.z==null||x.e.m.z<=c.sd],
@@ -571,8 +576,8 @@ function renderBoard(){
   $('btn-clear-ex').hidden=!rows.some(r=>r.example);$('btn-clear-all').hidden=!rows.length;
   if(!loaded)return;
   renderGames();renderParlay();
-  if(!crit){$('summary').textContent=rows.length?rows.length+' prices saved. Tap Search props to rank them.':'Nothing searched yet.';
-    list.innerHTML='<div class="card"><span class="muted">Set the odds you want and tap Search props. Results, or the reason there are none, show here.</span></div>';return}
+  if(!crit){$('summary').textContent=rows.length?rows.length+' prices saved. Tap Refresh rankings to rank them.':'Nothing searched yet.';
+    list.innerHTML='<div class="card"><span class="muted">Set the odds you want and tap Refresh rankings. Results, or the reason there are none, show here.</span></div>';return}
   if(!rows.length){$('summary').textContent='0 results';
     list.innerHTML='<div class="card"><b>'+(lastSearch&&!lastSearch.ok?'The search did not finish.':'No props were found.')+'</b><span class="muted">'+esc(lastSearch?lastSearch.msg:'Paste your Odds API key and search again.')+'</span></div>';return}
   const R=visible(),v=R.out.slice(0,20),posN=v.filter(x=>x.e.roi>0).length;
@@ -581,9 +586,13 @@ function renderBoard(){
   list.innerHTML=(lastSearch&&!lastSearch.ok?'<div class="card"><b>Prices did not update.</b><span class="muted">'+esc(lastSearch.msg)+' Showing prices saved earlier.</span></div>':'')+(v.length?v.map(propCard).join(''):emptyReason(R,crit));
   for(const b of list.querySelectorAll('[data-open]'))if(open.has(b.dataset.open)){const d=b.closest('article').querySelector('details');if(d)d.open=true}
 }
+let doneText='',doneState='done';
 function critChanged(){
-  const c=readCrit();$('s-read').textContent=critText(c);
-  if(crit&&!busy)$('s-status').textContent=critKey(c)===critKey(crit)?'':'You changed the criteria. Tap Search props to update the results.';
+  const c=readCrit();$('s-read').textContent=critText(c);if(busy)return;
+  if(c.preBad||c.liveBad)setBox('fail','Fix the odds, then tap Refresh rankings.');
+  else if(!crit)setBox('','Not searched yet. Tap Refresh rankings.');
+  else if(critKey(c)!==critKey(crit))setBox('stale','Settings changed, not searched yet. Tap Refresh rankings.');
+  else setBox(doneState,doneText);
 }
 
 /* ---------- calculator ---------- */
@@ -715,9 +724,10 @@ let quota=null,busy=false;
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g,'').replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim();
 const nick=s=>norm(s).split(' ').pop();
 const made=x=>x==null?0:num(String(x).split('-')[0]),att=x=>x==null?0:num(String(x).split('-')[1]);
-const status=t=>{$('k-status').textContent=t;$('s-status').textContent=t};
+let searching=false,stopper=null;
+const status=t=>{$('k-status').textContent=t;if(searching)setBox('busy',t)};
 async function getJSON(url,label){
-  let res;try{res=await fetch(url)}catch(e){throw new Error(label+': the request was blocked or you are offline. Open this file in Safari, Chrome or Edge (not a file preview).')}
+  let res;try{res=await fetch(url,stopper?{signal:stopper.signal}:undefined)}catch(e){if(stopper&&stopper.signal.aborted)throw new Error('Stopped.');throw new Error(label+': the request was blocked or you are offline. Open this file in Safari, Chrome or Edge (not a file preview).')}
   const rem=res.headers.get('x-requests-remaining');if(rem!=null){quota=rem;$('k-quota').textContent='Odds API requests remaining: '+rem}
   if(!res.ok){let msg='';try{msg=(await res.json()).message||''}catch(e){}
     throw new Error(label+': error '+res.status+(res.status===401?' · the key was not accepted':res.status===429?' · quota used up or too many requests':'')+(msg?' · '+msg:''))}
@@ -864,9 +874,9 @@ function renderTracker(){
   $('t-body').innerHTML=body;
   if(list.length)$('t-note').textContent='Updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'. Court status is inferred from substitutions and plays, so it can lag or show Unknown. Minutes limits come from news headlines and can be missed. Players ESPN lists as out are set to Out in the model.';
 }
-async function run(fn){if(busy)return;busy=true;for(const b of['btn-test','btn-load','btn-search','btn-stats','btn-track'])$(b).disabled=true;
+async function run(fn){if(busy)return;busy=true;for(const b of['btn-test','btn-search','btn-stats','btn-track'])$(b).disabled=true;
   try{await fn()}catch(e){status(e.message||'Something went wrong.')}
-  busy=false;for(const b of['btn-test','btn-load','btn-search','btn-stats','btn-track'])$(b).disabled=false}
+  busy=false;for(const b of['btn-test','btn-search','btn-stats','btn-track'])$(b).disabled=false}
 function theKey(){const k=$('k-key').value.trim();if(!k)throw new Error('Paste your Odds API key first.');
   try{if($('k-rem').checked)localStorage.setItem('pvl-key',k);else localStorage.removeItem('pvl-key')}catch(e){}return encodeURIComponent(k)}
 async function testKey(){const k=theKey();status('Testing the key…');await getJSON(ODDS+'?apiKey='+k,'Odds API');status('The key works.'+(quota!=null?' Requests remaining: '+quota+'.':''))}
@@ -888,13 +898,13 @@ async function loadPrices(k,targets,books,mks,force){
   out.skipped=targets.length-need.length;if(!need.length)return out;
   const events=await getJSON(NBA+'/events?apiKey='+k,'Odds API games');
   const api=Object.keys(OMK).filter(m=>mks.includes(OMK[m])),mk=alt?api.concat(api.map(m=>m+'_alternate')):api;
-  for(const g of need){
+  let gi=0;for(const g of need){gi++;if(stopper&&stopper.signal.aborted)throw new Error('Stopped.');
     const ev=events.find(e=>nick(e.home_team)===nick(g.home.name)&&nick(e.away_team)===nick(g.away.name));
     if(!ev){out.unmatched.push(g.label);continue}
-    status('Searching '+g.label+'…');
+    status('Searching game '+gi+' of '+need.length+': '+g.label+'…');
     const url=(base,extra)=>base+'?apiKey='+k+'&bookmakers='+books.map(b=>BKO[b]).join(',')+'&markets='+mk.join(',')+'&oddsFormat=american'+(extra||'');
     let o;try{o=await getJSON(url(NBA+'/events/'+ev.id+'/odds'),'Prices for '+g.label)}
-    catch(e){if(/error (401|429)/.test(e.message))throw e;out.errors.push(e.message);continue}
+    catch(e){if(/error (401|429)|Stopped/.test(e.message))throw e;out.errors.push(e.message);continue}
     const field=g.state==='pre'?'pre':'live';
     for(const r of rows)if(r.gameId===g.id&&books.includes(r.book)&&mks.includes(r.market)&&r.source==='api')r[field]=''; // prices the app took down
     const n=addPrices(o,g,field);out.n+=n;if(!n)out.empty.push(g.label);
@@ -908,10 +918,42 @@ async function loadPrices(k,targets,books,mks,force){
   }
   return out;
 }
+/* ---------- sample game: invented players and prices, for trying the page without a key ---------- */
+const AUTO_DEMO=false;let demo=false;
+function startDemo(){
+  demo=true;games=[{id:'demo',label:'AAA @ BBB (sample)',state:'in',period:3,clock:'6:00',detail:'6:00 - 3rd',home:{abbr:'BBB',name:'Sample Home',score:78},away:{abbr:'AAA',name:'Sample Away',score:72}}];gameSel.clear();
+  const mean=a=>a.reduce((s,x)=>s+x,0)/a.length,r1=x=>+x.toFixed(1),sdv=a=>Math.sqrt(a.reduce((s,x)=>s+(x-mean(a))**2,0)/(a.length-1));
+  const people=[
+    {n:'Sample Guard',team:'AAA',min:35,fga:18.4,tpa:7.6,fta:5.8,g:{pts:[31,24,19,28,33,22,26,17,29,25],reb:[4,3,5,6,4,3,5,4,2,5],ast:[7,9,5,8,6,10,7,6,8,7],tpm:[4,2,1,3,5,2,3,1,4,3]},t:{min:23,pts:11,reb:3,ast:3,tpm:2,fga:13,tpa:6,fta:3},pf:2,court:'on',
+     lines:[['pts',20,-420,'fd',150],['pts',20,-390,'dk',165],['pts',20,-400,'ka',158],['pts',25,-115,'fd',320],['ast',6,-310,'fd',155],['ast',6,-290,'dk',150],['tpm',3,-130,'dk',210]]},
+    {n:'Sample Center',team:'BBB',min:32,fga:11.2,tpa:.8,fta:4.4,g:{pts:[14,18,16,21,12,17,15,19,13,16],reb:[12,14,9,11,13,10,15,12,8,13],ast:[2,3,1,2,4,2,3,2,1,3],tpm:[0,1,0,0,0,1,0,0,0,0]},t:{min:20,pts:9,reb:6,ast:1,tpm:0,fga:7,tpa:0,fta:2},pf:4,court:'off',
+     lines:[['reb',10,-340,'fd',160],['reb',10,-325,'dk',150],['pts',15,-140,'fd',175]]},
+    {n:'Sample Wing',team:'BBB',min:33,fga:13.9,tpa:7.1,fta:2.1,g:{pts:[22,15,12,18,24,11,16,14,19,13],reb:[6,5,7,4,6,8,5,6,5,7],ast:[3,2,4,3,2,3,5,2,3,2],tpm:[5,2,1,3,5,1,2,2,4,2]},t:{min:22,pts:13,reb:3,ast:2,tpm:2,fga:11,tpa:6,fta:1},pf:1,court:'on',
+     lines:[['pts',15,-330,'dk',-190],['tpm',3,-105,'fd',155],['tpm',3,-110,'ka',163],['reb',6,-125,'fd',185]]}];
+  rows=rows.filter(r=>r.gameId!=='demo');
+  for(const q of people){const s={n:10,min:q.min,fga:q.fga,tpa:q.tpa,fta:q.fta,avg:{},sd:{},recent:{},games:q.g};
+    for(const k of Object.keys(MK)){s.avg[k]=r1(mean(q.g[k]));s.sd[k]=r1(sdv(q.g[k]));s.recent[k]=r1(mean(q.g[k].slice(0,5)))}
+    players['demo|'+norm(q.n)]={at:Date.now(),s,t:q.t};
+    q.lines.forEach(([m,line,pre,book,live],i)=>{const base=m==='pts'?q.fga:m==='tpm'?q.tpa:0,now=m==='pts'?q.t.fga:q.t.tpa,sg=x=>(x>0?'+':'')+x;
+      rows.push(Object.assign({},DEF,{id:'demo'+norm(q.n).replace(' ','')+i,example:true,player:q.n,game:games[0].label,gameId:'demo',market:m,line:String(line),book,pre:sg(pre),live:sg(live),avg:String(s.avg[m]),sd:String(s.sd[m]),recent:String(s.recent[m]),min:String(q.min),period:'3',clock:'6:00',margin:'6',cur:String(q.t[m]),played:String(q.t.min),fouls:String(q.pf),vol:base?String(Math.round(now/q.t.min/(base/q.min)*100)):'100'}))})}
+  tracker.demo={inj:{},injList:[],players:people.map(q=>({name:q.n,team:q.team,has:true,played:q.t.min,pf:q.pf,court:q.court,out:false,ejected:false}))};
+}
+function showDemo(scroll){startDemo();$('q-pre').value='-300';$('q-live').value='+150';crit=readCrit();$('s-read').textContent=critText(crit);lastSearch=null;$('k-status').textContent=('Showing a sample game with invented players and prices. Paste your key and tap Refresh rankings for real ones.');renderBoard();finish('done','Sample game with invented players and prices.');renderTracker();if(scroll)$('summary').scrollIntoView({block:'start',behavior:'smooth'})}
+$('btn-demo').addEventListener('click',()=>showDemo(true));
+
+function finish(state,extra){
+  searching=false;stopper=null;$('btn-search').textContent='Refresh rankings';$('btn-stop').disabled=true;
+  const at=new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),R=evaluate(crit);
+  doneState=state;doneText=state==='fail'?extra:'Done at '+at+'. '+(R.out.length?R.out.length+' prop'+(R.out.length===1?' matches':'s match')+' your settings':'No props match your settings')+' ('+R.all.length+' prices checked). '+(extra||'');
+  $('k-status').textContent=state==='fail'?extra:doneText;setBox(state,doneText);const c=readCrit();if(critKey(c)!==critKey(crit))critChanged();
+}
 async function search(force){
   const c=readCrit();$('s-read').textContent=critText(c);
-  if(c.preBad||c.liveBad){$('s-status').textContent='Fix the odds above, then search again.';return}
+  if(c.preBad||c.liveBad){critChanged();return}
   crit=c;lastSearch=null;
+  searching=true;stopper=new AbortController();$('btn-search').textContent='Searching…';$('btn-stop').disabled=false;setBox('busy','Starting search…');
+  if(demo&&!$('k-key').value.trim()){await new Promise(r=>setTimeout(r,500));renderBoard();finish('done','Sample game with invented players and prices.');$('summary').scrollIntoView({block:'start',behavior:'smooth'});return}
+  if(demo){demo=false;gameSel.clear();crit.games=c.games=[];rows=rows.filter(r=>r.gameId!=='demo')}
   try{
     const books=c.books.filter(b=>BKO[b]),mks=c.mk?[c.mk]:Object.keys(MK);
     status('Loading the schedule…');await loadGames();
@@ -924,19 +966,21 @@ async function search(force){
     saveLocal();status('Loading player stats and game logs…');await loadNews();
     const missing=await refreshStats(targets);
     const msg=[];
-    if(L.n)msg.push('Loaded '+L.n+' prices.');else if(L.skipped===targets.length)msg.push('Used prices loaded a moment ago.');
+    if(L.skipped===targets.length)msg.push('Prices were already up to date.');
     if(L.unmatched.length)msg.push('The odds feed does not list '+L.unmatched.join(', ')+'.');
     if(L.empty.length)msg.push('No prop prices are posted right now for '+L.empty.join(', ')+' at the apps you picked.');
     if(L.errors.length)msg.push(L.errors[0]);
     if(L.hist)msg.push('Recovered '+L.hist+' pregame prices.');if(L.histErr)msg.push('Pregame prices could not be recovered. '+L.histErr);
     if(missing)msg.push(missing+' props have no season average.');
-    lastSearch={ok:!L.errors.length,msg:msg.join(' ')};status(msg.join(' '));
-  }catch(e){lastSearch={ok:false,msg:e.message||'Something went wrong.'};status(lastSearch.msg)}
-  renderBoard();$('summary').scrollIntoView({block:'start',behavior:'smooth'});
+    lastSearch={ok:!L.errors.length,msg:msg.join(' ')};renderBoard();finish(L.errors.length?'fail':'done',msg.join(' '));
+  }catch(e){const stop=/Stopped/.test(e.message);lastSearch={ok:false,msg:stop?'You stopped the search.':e.message||'Something went wrong.'};renderBoard();finish('fail',stop?'Stopped. The search did not finish.':'Search failed: '+lastSearch.msg)}
+  $('summary').scrollIntoView({block:'start',behavior:'smooth'});
 }
-async function statsOnly(){status('Refreshing live stats…');await loadGames();await loadNews();const m=await refreshStats(games.filter(g=>gameSel.has(g.label)||rows.some(r=>r.gameId===g.id)));status('Live stats updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.'+(m?' '+m+' props have no season average.':''))}
+async function statsOnly(){if(demo){status('This is the sample game, so there are no live stats to refresh.');return}status('Refreshing live stats…');await loadGames();await loadNews();const m=await refreshStats(games.filter(g=>gameSel.has(g.label)||rows.some(r=>r.gameId===g.id)));status('Live stats updated '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+'.'+(m?' '+m+' props have no season average.':''))}
 $('btn-test').addEventListener('click',()=>run(testKey));
-$('btn-load').addEventListener('click',()=>run(()=>search(true)));
+$('btn-stop').addEventListener('click',()=>{if(stopper)stopper.abort()});
+$('btn-reset-odds').addEventListener('click',()=>{$('q-pre').value='-300';$('q-live').value='+150';critChanged()});
+$('btn-clear-pre').addEventListener('click',()=>{$('q-pre').value='';critChanged()});
 $('btn-search').addEventListener('click',()=>run(()=>search(false)));
 $('btn-stats').addEventListener('click',()=>run(statsOnly));
 $('btn-track').addEventListener('click',()=>run(async()=>{$('t-note').textContent='Refreshing…';await statsOnly();if(!games.some(g=>tracker[g.id]))$('t-note').textContent='Nothing to track yet. Pick games on Rankings or load props first.'}));
